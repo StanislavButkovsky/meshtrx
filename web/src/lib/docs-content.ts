@@ -4,7 +4,7 @@
 
 export const USER_GUIDE = `# MeshTRX — Руководство пользователя
 
-> Android 4.4.40 | iPhone 1.0.4 | Компьютер 1.2.1 | Прошивка 4.4.42 | Обновлено: 2026-11-19
+> Android 4.4.43 | iPhone 1.0.4 | Компьютер 1.2.1 | Прошивка 4.4.43 | Обновлено: 2026-12-13
 
 ---
 
@@ -593,6 +593,29 @@ python3 -m venv .venv
 - Яркость по уровню сигнала: чем слабее, тем бледнее
 - Позывной на точке, под ней — расстояние и уровень сигнала
 
+### Проверка дальности
+
+Третья вкладка на экране карты — **Дальность**. Нужна прошивка 4.4.43 или
+новее на обеих нодах.
+
+Выберите ноду и нажмите **Старт**. Ваша нода раз в 4 секунды спрашивает
+выбранную, та отвечает сама: телефон у неё не нужен, это может быть нода
+у друга дома или ретранслятор на крыше. Каждая проба ложится точкой туда,
+где вы стояли: зелёная — нода ответила, красная — нет. Нажмите на точку —
+увидите уровень сигнала в обе стороны: «туда» — как нода услышала вас,
+«обратно» — как вы услышали её ответ. Разница между ними подсказывает, чья
+сторона слабее: антенна, мощность или место.
+
+Проверка идёт и с погашенным экраном, так что можно убрать телефон в карман
+и пройтись. Вверху — сколько проб отправлено и сколько из них получили
+ответ. **Выгрузить** отдаёт замер файлом CSV: время, координаты и уровни по
+каждой пробе открываются в любой таблице. **Очистить** начинает заново.
+
+Проверяется прямая линия: ретрансляторы эти запросы не повторяют. Без GPS
+пробы считаются, но на карту не ложатся. На экране проверяемой ноды при
+каждом запросе мелькает \`PING\` с уровнем сигнала — тот, кто её держит, тоже
+видит результат.
+
 ### GPS
 
 Используется Android LocationManager (работает без GMS). Обновление каждые 15 секунд. Статус GPS отображается на экране карты.
@@ -784,6 +807,12 @@ python3 -m venv .venv
 ретранслятора, слышащие друг друга, голос в одном канале не пронесут — для
 такой сети нужны зоны и отдельная линия между ретрансляторами, и это пока в
 планах.
+
+После каждой принятой фразы под позывным на экране PTT появляется строка:
+сколько пакетов дошло, шла ли фраза напрямую или через ретранслятор, и
+одной фразой — нормально ли это. Через ретранслятор 35–60% — норма; если
+меньше, подойдите к нему ближе или поднимите его. Напрямую потери говорят о
+слабом сигнале или о помехах в канале. Нужна прошивка 4.4.43 или новее.
 
 ### Что ретранслируется
 
@@ -1027,7 +1056,7 @@ wake=BUTTON\`.
 | Сервис | Nordic UART Service (NUS) |
 | MTU | 128 байт |
 | Команды | 60+ (0x01–0x3F) |
-| Аудио пакет | 36 байт (cmd + flags + отправитель + 32 payload) |
+| Аудио пакет | 41 байт (cmd + flags + отправитель + 32 payload + номер, TTL, уровень сигнала; до 4.4.43 — 36) |
 | Авторизация | 4-значный PIN (из MAC) |
 
 ### Пакеты LoRa
@@ -1055,7 +1084,7 @@ wake=BUTTON\`.
 
 export const USER_GUIDE_EN = `# MeshTRX — User Guide
 
-> Android 4.4.40 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.42 | Updated: 2026-11-19
+> Android 4.4.43 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.43 | Updated: 2026-12-13
 
 ---
 
@@ -1543,6 +1572,28 @@ Tap a file in the list:
 - Brightness by signal level: the weaker, the paler
 - Call sign on the dot, distance and signal level under it
 
+### Range test
+
+The third tab on the map screen is **Range**. Both nodes need firmware 4.4.43
+or newer.
+
+Pick a node and tap **Start**. Your node asks the selected one every 4 seconds
+and it answers on its own: it needs no phone, so it can be a friend's node at
+home or a repeater on a roof. Each probe becomes a dot where you were standing:
+green — the node answered, red — it did not. Tap a dot to see the signal both
+ways: "there" is how the node heard you, "back" is how you heard its answer.
+The difference shows whose side is weaker: antenna, power or location.
+
+The test keeps running with the screen off, so you can put the phone in your
+pocket and walk. At the top you see how many probes were sent and how many got
+an answer. **Export** gives the run as a CSV file: time, coordinates and levels
+for every probe open in any spreadsheet. **Clear** starts over.
+
+It tests the direct link: repeaters do not repeat these requests. Without GPS
+probes are counted but not put on the map. The tested node's screen flashes
+\`PING\` with the signal level on every request, so whoever holds it sees the
+result too.
+
 ### GPS
 
 Android LocationManager is used (works without Google services). Updates every 15 seconds. GPS status is shown on the map screen.
@@ -1710,6 +1761,13 @@ The practical conclusion: a repeater increases coverage, not the capacity of the
 air. Three repeaters that hear each other will not carry voice in one channel —
 such a network needs zones and a separate link between repeaters, and that is
 still on the roadmap.
+
+After every received phrase a line appears under the call sign on the PTT
+screen: how many packets arrived, whether the phrase came direct or through a
+repeater, and in one sentence whether that is normal. 35–60% through a
+repeater is normal; if it is lower, move closer to it or put it higher. Losses
+on a direct link mean a weak signal or interference in the channel. Needs
+firmware 4.4.43 or newer.
 
 ### What gets forwarded
 
@@ -1883,7 +1941,7 @@ Five tabs: **PTT**, **Chat**, **Files**, **Map**, **Settings**. The active tab i
 | Service | Nordic UART Service (NUS) |
 | MTU | 128 bytes |
 | Commands | 60+ (0x01–0x3F) |
-| Audio packet | 36 bytes (cmd + flags + sender + 32 payload) |
+| Audio packet | 41 bytes (cmd + flags + sender + 32 payload + number, TTL, signal level; 36 before 4.4.43) |
 | Authorisation | a 4-digit PIN (derived from the MAC) |
 
 ### LoRa packets
