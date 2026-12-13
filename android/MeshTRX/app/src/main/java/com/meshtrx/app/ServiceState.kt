@@ -117,6 +117,17 @@ object ServiceState {
     val deviceDutyCycle = MutableLiveData<Boolean?>(null)
     val deviceBeaconSec = MutableLiveData<Int?>(null)
 
+    // Проверка дальности: кого проверяем (полный deviceId), идёт ли она и
+    // что уже намерили. Живёт в службе — человек ходит с погашенным экраном.
+    val rangeTargetId = MutableLiveData<String?>(null)
+    val rangeTargetName = MutableLiveData("")
+    val rangeRunning = MutableLiveData(false)
+    val rangePoints = MutableLiveData<List<RangePoint>>(emptyList())
+
+    // Итог последней принятой фразы — для строки «дошло 52%, через
+    // ретранслятор» под абонентом. null — прошивка старая и данных не шлёт.
+    val lastRxQuality = MutableLiveData<RxQuality?>(null)
+
     // Events (one-shot) — UI подписывается
     val showPinDialog = MutableLiveData(false)
     val showDevicePicker = MutableLiveData(false)

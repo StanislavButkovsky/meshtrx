@@ -57,6 +57,8 @@ class MeshTRXService : Service() {
     lateinit var usbLink: UsbLink
     lateinit var headsetPtt: HeadsetPtt
     lateinit var audioEngine: AudioEngine
+    private val rxQuality = RxQualityTracker()
+    val rangeTest by lazy { RangeTest { id, seq -> bleManager.sendRangePing(id, seq) } }
     lateinit var voxEngine: VoxEngine
 
     private val handler = Handler(Looper.getMainLooper())
@@ -869,16 +871,31 @@ class MeshTRXService : Service() {
                     val senderId = String.format("%02X%02X", data[2].toInt() and 0xFF, data[3].toInt() and 0xFF)
                     val audio = data.copyOfRange(4, pktSize)
                     val isLast = (flags and 0x02) != 0 // PKT_FLAG_PTT_END
+                    // С 4.4.43 за голосом идут seq, ttl и уровень именно этого
+                    // пакета: по ним считаем, сколько фразы дошло, и отсекаем
+                    // второй экземпляр пакета — напрямую и через ретранслятор.
+                    var fresh = true
+                    var pktRssi: Int? = null
+                    var pktSnr: Int? = null
+                    if (data.size >= pktSize + 5) {
+                        val seq = data[pktSize].toInt() and 0xFF
+                        val ttl = data[pktSize + 1].toInt() and 0xFF
+                        pktRssi = ((data[pktSize + 2].toInt() and 0xFF) or
+                                   (data[pktSize + 3].toInt() shl 8)).toShort().toInt()
+                        pktSnr = data[pktSize + 4].toInt()
+                        fresh = rxQuality.onPacket(senderId, seq, ttl, pktRssi, pktSnr,
+                            start = (flags and 0x01) != 0, end = isLast)
+                    }
                     // Воспроизводить если: слушаем всех ИЛИ вызов принят
                     val listen = ServiceState.listenMode.value == ListenMode.ALL
                     val active = ServiceState.callActive.value == true
-                    if (listen || active) {
+                    if (fresh && (listen || active)) {
                         audioEngine.playEncodedPacket(audio, isLast)
                     }
                     // Обновить инфо абонента на PTT экране
                     if (senderId != "0000") {
-                        val currentRssi = ServiceState.rssi.value ?: 0
-                        val currentSnr = ServiceState.snr.value ?: 0
+                        val currentRssi = pktRssi ?: ServiceState.rssi.value ?: 0
+                        val currentSnr = pktSnr ?: ServiceState.snr.value ?: 0
                         val peerName = ServiceState.peers.value
                             ?.find { it.deviceId.endsWith(senderId) }?.callSign ?: "TX-$senderId"
                         ServiceState.lastRxCallSign.postValue(peerName)
@@ -894,6 +911,7 @@ class MeshTRXService : Service() {
                     }
                 }
             }
+            BleManager.CMD_RANGE_RESULT -> rangeTest.onResult(data)
             BleManager.CMD_STATUS_UPDATE -> {
                 if (data.size >= 5) {
                     ServiceState.currentChannel.postValue(data[1].toInt() and 0xFF)
@@ -1908,6 +1926,7 @@ class MeshTRXService : Service() {
 
     override fun onDestroy() {
         stopReconnect()
+        rangeTest.stop()
         try { unregisterReceiver(adapterReceiver) } catch (_: Exception) {}
         savePeers()
         saveFileTransfers()

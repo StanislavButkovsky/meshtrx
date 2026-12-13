@@ -5,6 +5,7 @@
 #include "packet.h"
 #include "crypto.h"
 #include "debug.h"
+#include "range_test.h"
 #include <esp_mac.h>
 #include <Arduino.h>
 #include <Preferences.h>
@@ -299,6 +300,15 @@ void repeaterTask(void* param) {
     lastSnr = snr;
 
     uint8_t pktType = rxBuf[0];
+
+    // Проверка дальности: на запрос, адресованный ретранслятору, он отвечает
+    // сам — чаще всего меряют именно линию до него. Дальше такие пакеты не
+    // идут: проверяется прямая линия, а не цепочка.
+    if (pktType == PKT_TYPE_RANGE_PING || pktType == PKT_TYPE_RANGE_PONG) {
+      if (pktType == PKT_TYPE_RANGE_PING) rangeAnswerPing(rxBuf, len, rssi, snr);
+      loraStartReceive();
+      continue;
+    }
 
     // Не ретранслировать FILE_ACK и неизвестные типы
     if (pktType == PKT_TYPE_FILE_ACK) {

@@ -187,6 +187,12 @@
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="10sp" android:textColor="?attr/mtx_text_muted"
                 android:layout_marginTop="2dp" />
+            <!-- Итог фразы: сколько дошло и нормально ли это -->
+            <TextView android:id="@+id/tvRxQuality"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxWidth="200dp"
+                android:textSize="10sp" android:textColor="?attr/mtx_text_muted"
+                android:layout_marginTop="2dp" android:visibility="gone" />
         </LinearLayout>
 
         <com.meshtrx.app.ui.PttButtonView

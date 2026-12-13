@@ -6,6 +6,7 @@
 #include "usb_link.h"
 #include <stdarg.h>
 #include "test_console.h"
+#include "range_test.h"
 #include "usb_link.h"
 #include "packet.h"
 #include "lora_radio.h"
@@ -379,6 +380,16 @@ static void handleLine(char* line) {
   // Кнопку стенд нажать не может, а проверять выключение надо: команда
   // делает ровно то же, что удержание кнопки три секунды.
   if (strcmp(cmd, "POWEROFF") == 0) { evt("EVT POWEROFF\n"); testHookPowerOff(); return; }
+  // Проверка дальности: RPING <id> [seq]. Ответ придёт событием RANGE_PONG.
+  if (strcmp(cmd, "RPING") == 0) {
+    char* d = nextTok(&p);
+    char* sq = nextTok(&p);
+    if (!d) { evt("EVT ERR cmd=RPING reason=need_dest\n"); return; }
+    uint16_t v = parseDest(d);
+    uint8_t dest[2] = { (uint8_t)(v & 0xFF), (uint8_t)(v >> 8) };
+    rangeSendPing(dest, sq ? (uint8_t)atoi(sq) : 1);
+    return;
+  }
   if (strcmp(cmd, "PTTBTN") == 0) {
     char* arg = nextTok(&p);
     testHookPttButton(arg ? atoi(arg) : -1);

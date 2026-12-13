@@ -72,6 +72,13 @@
 // ESP→телефон: [1 — нажали, 0 — отпустили] внешняя кнопка PTT на ноде. Говорить
 // начинает телефон: микрофон у него, нода только сообщает о кнопке.
 #define BLE_CMD_PTT_BUTTON         0x3F
+// Проверка дальности (с 4.4.43).
+// телефон→ESP: [dest0, dest1, seq] — послать запрос ноде dest.
+#define BLE_CMD_RANGE_PING         0x40
+// ESP→телефон: [seq, from0, from1, up_rssi_lo, up_rssi_hi, up_snr,
+//               down_rssi_lo, down_rssi_hi, down_snr, their_tx_power]
+// up — как нода услышала запрос, down — как мы услышали её ответ.
+#define BLE_CMD_RANGE_RESULT       0x41
 // UPLOAD_STATUS values: 0=ACCEPTED, 1=BUSY, 2=SENDING, 3=DELIVERED, 4=FAILED, 5=NO_MEMORY
 
 extern bool bleConnected;

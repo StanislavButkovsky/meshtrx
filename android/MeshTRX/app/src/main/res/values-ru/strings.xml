@@ -253,4 +253,28 @@ MeshTRX v%2$s</string>
     <string name="ui_theme_khaki">Хаки</string>
     <string name="splash_tagline">Рация без интернета и сотовой связи</string>
     <string name="exit_app">Выход</string>
+    <!-- Проверка дальности -->
+    <string name="range_tab">Дальность</string>
+    <string name="range_pick_peer">Какую ноду проверять</string>
+    <string name="range_no_peers">Нод пока нет — дождитесь их маяков или нажмите «обновить» на главном экране</string>
+    <string name="range_start">Старт</string>
+    <string name="range_stop">Стоп</string>
+    <string name="range_share">Выгрузить</string>
+    <string name="range_clear">Очистить</string>
+    <string name="range_hint">Ваша нода раз в 4 секунды спрашивает выбранную, та отвечает сама — телефон у неё не нужен, это может быть ретранслятор на крыше. Зелёная точка — ответила, красная — нет. Работает и с погашенным экраном.</string>
+    <string name="range_stats">Отправлено %1$d, ответов %2$d (%3$d%%)</string>
+    <string name="range_last_ok">Последний: туда %1$s / SNR %2$d, обратно %3$s / SNR %4$d</string>
+    <string name="range_last_lost">Последний: ответа нет</string>
+    <string name="range_need_fw">Для проверки дальности нужна прошивка 4.4.43 или новее на обеих нодах</string>
+    <string name="range_no_gps">Нет GPS: пробы считаются, но на карту не ложатся</string>
+    <string name="range_nothing">Выгружать пока нечего</string>
+    <!-- Качество голоса на приёме -->
+    <string name="rxq_received">дошло %1$d%% (%2$d из %3$d)</string>
+    <string name="rxq_via_repeater">через ретранслятор</string>
+    <string name="rxq_direct">напрямую</string>
+    <string name="rxq_good">связь хорошая</string>
+    <string name="rxq_rep_normal">для ретранслятора это норма: часть пакетов там теряется всегда</string>
+    <string name="rxq_rep_bad">мало даже для ретранслятора: подойдите к нему ближе или поднимите его выше</string>
+    <string name="rxq_weak">слабый сигнал: поднимите антенну или подойдите ближе</string>
+    <string name="rxq_interference">сигнал сильный, а пакеты теряются: помехи или кто-то ещё в канале</string>
 </resources>
