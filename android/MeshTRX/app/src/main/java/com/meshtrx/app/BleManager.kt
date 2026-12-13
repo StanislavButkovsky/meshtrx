@@ -76,6 +76,9 @@ class BleManager(private val context: Context) {
         const val CMD_HEAR_PLAINTEXT = 0x3D
         const val CMD_BAND_INFO = 0x3E
         const val CMD_PTT_BUTTON = 0x3F   // нода→телефон: [1/0] нажали/отпустили кнопку PTT на ноде
+        // Проверка дальности (прошивка 4.4.43+)
+        const val CMD_RANGE_PING = 0x40     // телефон→нода: [dest0, dest1, seq]
+        const val CMD_RANGE_RESULT = 0x41   // нода→телефон: см. RangeTest.onResult
     }
 
     private val bluetoothAdapter: BluetoothAdapter? =
@@ -274,6 +277,15 @@ class BleManager(private val context: Context) {
         }
         System.arraycopy(textBytes, 0, pkt, 4, textBytes.size)
         return send(pkt)
+    }
+
+    /** Запрос проверки дальности ноде shortId (последние 4 hex-знака deviceId). */
+    fun sendRangePing(shortId: String, seq: Int): Boolean {
+        if (shortId.length < 4) return false
+        return send(byteArrayOf(CMD_RANGE_PING.toByte(),
+            shortId.substring(0, 2).toInt(16).toByte(),
+            shortId.substring(2, 4).toInt(16).toByte(),
+            seq.toByte()))
     }
 
     fun sendSettings(json: String) {

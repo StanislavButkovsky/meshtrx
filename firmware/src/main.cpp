@@ -31,6 +31,7 @@
 #include "utils.h"
 #include "test_console.h"
 #include "inbox.h"
+#include "range_test.h"
 
 // === Пины ===
 #define PIN_LED       35
@@ -933,14 +934,23 @@ static void processLoRaPacket(uint8_t* data, int len, int16_t rssi, int8_t snr) 
       // в полсекунды — худшее, что можно сделать с рацией.
       if (pkt->sender[0] == senderMac[0] && pkt->sender[1] == senderMac[1]) break;
 
-      // Отправить на телефон через BLE: cmd + flags + sender[2] + payload
-      uint8_t bleData[4 + CODEC2_PKT_BYTES];
+      // Отправить на телефон через BLE: cmd + flags + sender[2] + payload,
+      // а с 4.4.43 ещё seq, ttl и уровень сигнала. По ним приложение считает,
+      // сколько пакетов фразы дошло и шла ли она через ретранслятор: без этого
+      // человек слышит рваный голос и не знает, норма это или поломка.
+      // Старые приложения читают первые 36 байт и хвоста не замечают.
+      uint8_t bleData[4 + CODEC2_PKT_BYTES + 5];
       bleData[0] = BLE_CMD_AUDIO_RX;
       bleData[1] = pkt->flags; // PKT_FLAG_PTT_END и др.
       bleData[2] = pkt->sender[0];
       bleData[3] = pkt->sender[1];
       memcpy(bleData + 4, pkt->payload, CODEC2_PKT_BYTES);
-      bleSendNotify(bleData, 4 + CODEC2_PKT_BYTES);
+      bleData[4 + CODEC2_PKT_BYTES + 0] = pkt->seq;
+      bleData[4 + CODEC2_PKT_BYTES + 1] = pkt->ttl;
+      bleData[4 + CODEC2_PKT_BYTES + 2] = (uint8_t)(rssi & 0xFF);
+      bleData[4 + CODEC2_PKT_BYTES + 3] = (uint8_t)((rssi >> 8) & 0xFF);
+      bleData[4 + CODEC2_PKT_BYTES + 4] = (uint8_t)snr;
+      bleSendNotify(bleData, sizeof(bleData));
 
       // OLED здесь НЕ трогаем: перерисовка кадра по I2C занимает единицы
       // миллисекунд, а голос идёт 12 пакетов в секунду — задача приёма
@@ -948,6 +958,24 @@ static void processLoRaPacket(uint8_t* data, int len, int16_t rssi, int8_t snr) 
       // Экран обновляет bleTask раз в 500-1000 мс, и только когда он включён.
       break;
     }
+
+    case PKT_TYPE_RANGE_PING: {
+      // Нода отвечает сама, телефон ей для этого не нужен. На экране —
+      // кто спрашивал и как слышно: тому, кто держит отвечающую ноду, это
+      // и есть результат проверки с его стороны.
+      if (rangeAnswerPing(data, len, rssi, snr)) {
+        const LoRaRangePing* p = (const LoRaRangePing*)data;
+        char l1[22], l2[22];
+        snprintf(l1, sizeof(l1), "PING %02X%02X #%u", p->sender[0], p->sender[1], p->seq);
+        snprintf(l2, sizeof(l2), "%ddBm SNR %d", rssi, snr);
+        oledShowMessage(l1, l2, 2000);
+      }
+      break;
+    }
+
+    case PKT_TYPE_RANGE_PONG:
+      rangeHandlePong(data, len, rssi, snr);
+      break;
 
     case PKT_TYPE_CHANNEL_SET: {
       if (len < (int)sizeof(LoRaChannelSetPacket)) break;
@@ -2508,6 +2536,12 @@ static void handleBleData(uint8_t* data, size_t len) {
         oledShowMessage("WRONG PIN", "", 2000);
       }
       bleSendNotify(result, 2);
+      break;
+    }
+
+    case BLE_CMD_RANGE_PING: {
+      if (len < 4) break;
+      rangeSendPing(data + 1, data[3]);
       break;
     }
 

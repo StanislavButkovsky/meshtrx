@@ -169,6 +169,12 @@ class Device:
         self.send("RADIO")
         return self.wait("RADIO_STAT", timeout)
 
+    def rping(self, dest: str, seq: int = 1, timeout: float = 3.0) -> Event | None:
+        """Проверка дальности: запрос ноде dest, ждём её ответа."""
+        self.drain()
+        self.send(f"RPING {dest} {seq}")
+        return self.wait("RANGE_PONG", timeout, seq=str(seq))
+
     def pin(self, timeout: float = 3.0) -> Event | None:
         """PIN для подключения телефона. Раньше его можно было узнать только
         из загрузочного лога, то есть перезагрузив плату."""

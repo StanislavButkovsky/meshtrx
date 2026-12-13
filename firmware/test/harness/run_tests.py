@@ -220,6 +220,33 @@ def test_beacon(A: Device, B: Device):
           f"RSSI {ev.int('rssi')} дБм" if ev else "не принят за 3 попытки")
 
 
+def test_range(A: Device, B: Device, count: int = 10):
+    """Проверка дальности: A спрашивает B, B отвечает сама, без телефона.
+
+    Ответ несёт обе стороны линии: как B услышала запрос и как A — ответ.
+    На столе обе цифры должны быть в рабочем окне калибровки.
+    """
+    print("\n[5a] Проверка дальности")
+    got, ev = 0, None
+    for seq in range(1, count + 1):
+        e = A.rping(B.dev_id(), seq)
+        if e:
+            got += 1
+            ev = e
+        time.sleep(0.3)
+    check("нода отвечает на проверку дальности", got >= count - 1,
+          f"ответов {got} из {count}")
+    if ev:
+        up, down = ev.int("up_rssi"), ev.int("down_rssi")
+        check("ответ несёт сигнал в обе стороны", up < 0 and down < 0,
+              f"туда {up} дБм / SNR {ev.int('up_snr')}, "
+              f"обратно {down} дБм / SNR {ev.int('down_snr')}")
+    # Чужой адрес: нода молчит, иначе на запрос ответит вся округа
+    e = A.rping("0001", 99, timeout=2.0)
+    check("на чужой адрес никто не отвечает", e is None,
+          "ответ пришёл" if e else "тишина")
+
+
 def test_idle_wake(A: Device, B: Device):
     """Устройство, живущее как в поле (без телефона), обязано слышать эфир.
 
@@ -340,6 +367,11 @@ def test_repeater(A: Device, B: Device):
     st = B.repeater("STATS")
     check("маяки ретранслируются", st is not None and st.int("beacon") >= 2,
           f"переслано {st.int('beacon') if st else '?'} из 2")
+
+    # Чаще всего дальность меряют именно до ретранслятора на высоте
+    e = A.rping(B.dev_id(), 7, timeout=4.0)
+    check("ретранслятор отвечает на проверку дальности", e is not None,
+          f"туда {e.int('up_rssi')} / обратно {e.int('down_rssi')} дБм" if e else "нет ответа")
 
     # Голос через ретранслятор проходит лишь частично, и это физика: пока
     # ретранслятор повторяет пакет, он не слышит следующий.
@@ -655,6 +687,7 @@ def main():
         if enabled("voice"):    test_voice(A, B)
         if enabled("files"):    test_files(A, B)
         if enabled("beacon"):   test_beacon(A, B)
+        if enabled("range"):    test_range(A, B)
         if enabled("idle"):     test_idle_wake(A, B)
         if enabled("calls"):    test_calls(A, B)
         if enabled("calls"):    test_call_answers(A, B)

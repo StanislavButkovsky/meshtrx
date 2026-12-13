@@ -253,4 +253,28 @@ MeshTRX v%2$s</string>
     <string name="ui_theme_khaki">Khaki</string>
     <string name="splash_tagline">Walkie-talkie without internet or cell service</string>
     <string name="exit_app">Exit</string>
+    <!-- Проверка дальности -->
+    <string name="range_tab">Range</string>
+    <string name="range_pick_peer">Node to test</string>
+    <string name="range_no_peers">No nodes yet — wait for their beacons or tap refresh on the main screen</string>
+    <string name="range_start">Start</string>
+    <string name="range_stop">Stop</string>
+    <string name="range_share">Export</string>
+    <string name="range_clear">Clear</string>
+    <string name="range_hint">Your node asks the selected one every 4 seconds, and it answers on its own — no phone needed there, it can be a repeater on a roof. Green dot — answered, red — no answer. Works with the screen off.</string>
+    <string name="range_stats">Sent %1$d, answered %2$d (%3$d%%)</string>
+    <string name="range_last_ok">Last: there %1$s / SNR %2$d, back %3$s / SNR %4$d</string>
+    <string name="range_last_lost">Last: no answer</string>
+    <string name="range_need_fw">Range test needs firmware 4.4.43 or newer on both nodes</string>
+    <string name="range_no_gps">No GPS fix: probes are counted but not put on the map</string>
+    <string name="range_nothing">Nothing to export yet</string>
+    <!-- Качество голоса на приёме -->
+    <string name="rxq_received">received %1$d%% (%2$d of %3$d)</string>
+    <string name="rxq_via_repeater">via repeater</string>
+    <string name="rxq_direct">direct</string>
+    <string name="rxq_good">good link</string>
+    <string name="rxq_rep_normal">normal for a repeater: some packets are always lost there</string>
+    <string name="rxq_rep_bad">too little even for a repeater: move closer to it or put it higher</string>
+    <string name="rxq_weak">weak signal: raise the antenna or move closer</string>
+    <string name="rxq_interference">signal is strong but packets are lost: interference or someone else on the channel</string>
 </resources>

@@ -127,3 +127,32 @@ data class ScanDevice(
  *  и упирается в него, когда рации стоят рядом. Показывать при этом голый ноль
  *  значит вводить в заблуждение ровно наоборот. */
 fun formatRssi(rssi: Int): String = if (rssi >= 0) "≥0dBm" else "${rssi}dBm"
+
+/** Одна проба проверки дальности. Координаты — где стоял телефон в момент
+ *  запроса; null, если GPS ещё не поймал. up — как проверяемая нода услышала
+ *  запрос, down — как наша нода услышала её ответ. */
+data class RangePoint(
+    val seq: Int,
+    val timeMs: Long,
+    val lat: Double?,
+    val lon: Double?,
+    val ok: Boolean,
+    val upRssi: Int? = null,
+    val upSnr: Int? = null,
+    val downRssi: Int? = null,
+    val downSnr: Int? = null,
+    val theirTxPower: Int? = null
+)
+
+/** Итог принятой фразы: сколько пакетов дошло и каким путём. */
+data class RxQuality(
+    val senderId: String,
+    val received: Int,
+    val expected: Int,
+    val viaRepeater: Boolean,
+    val avgRssi: Int,
+    val avgSnr: Int,
+    val timeMs: Long = System.currentTimeMillis()
+) {
+    val percent: Int get() = if (expected > 0) (received * 100 / expected).coerceAtMost(100) else 0
+}

@@ -334,10 +334,13 @@ class VoiceFragment : Fragment() {
         val rxHideHandler = android.os.Handler(android.os.Looper.getMainLooper())
         val rxHideRunnable = Runnable { layoutRxInfo.visibility = View.GONE }
 
+        val tvRxQuality = v.findViewById<TextView>(R.id.tvRxQuality)
+
         ServiceState.isReceiving.observe(viewLifecycleOwner) { receiving ->
             if (receiving) {
                 // Показать пузырёк с инфо абонента при любом приёме
                 layoutRxInfo.visibility = View.VISIBLE
+                tvRxQuality.visibility = View.GONE
                 rxHideHandler.removeCallbacks(rxHideRunnable)
                 pttButton.state = PttButtonView.State.RX
                 tvStatusLine.text = "● приём"
@@ -353,6 +356,32 @@ class VoiceFragment : Fragment() {
                 rxHideHandler.removeCallbacks(rxHideRunnable)
                 rxHideHandler.postDelayed(rxHideRunnable, 5000)
             }
+        }
+        // Итог фразы: «дошло 52% (26 из 50) · через ретранслятор» и одной
+        // строкой — нормально ли это. Висит дольше обычного пузырька: его
+        // надо успеть прочитать.
+        ServiceState.lastRxQuality.observe(viewLifecycleOwner) { q ->
+            if (q == null) return@observe
+            if (System.currentTimeMillis() - q.timeMs > 15000) return@observe
+            val path = getString(if (q.viaRepeater) R.string.rxq_via_repeater else R.string.rxq_direct)
+            val hint = getString(when {
+                q.percent >= 90 -> R.string.rxq_good
+                q.viaRepeater && q.percent >= 35 -> R.string.rxq_rep_normal
+                q.viaRepeater -> R.string.rxq_rep_bad
+                q.avgRssi < -105 || q.avgSnr < 0 -> R.string.rxq_weak
+                else -> R.string.rxq_interference
+            })
+            tvRxQuality.text = getString(R.string.rxq_received, q.percent, q.received, q.expected) +
+                " · " + path + "\n" + hint
+            tvRxQuality.setTextColor(when {
+                q.percent >= 90 -> Colors.accent
+                q.viaRepeater && q.percent >= 35 -> Colors.textMuted
+                else -> 0xFFf59e0b.toInt()
+            })
+            tvRxQuality.visibility = View.VISIBLE
+            layoutRxInfo.visibility = View.VISIBLE
+            rxHideHandler.removeCallbacks(rxHideRunnable)
+            if (ServiceState.isReceiving.value != true) rxHideHandler.postDelayed(rxHideRunnable, 15000)
         }
         ServiceState.lastRxCallSign.observe(viewLifecycleOwner) { name ->
             if (name.isNotEmpty()) tvRxCallSign.text = name
