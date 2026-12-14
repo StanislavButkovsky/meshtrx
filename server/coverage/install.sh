@@ -11,6 +11,13 @@ cd "$(dirname "$0")"
 HOST=${MESHTRX_SITE_HOST:-meshtrx-site}
 
 scp -q coverage_server.py meshtrx-coverage.service nginx-coverage.conf.in "$HOST:/tmp/"
+# Почта для писем о новых заявках: тот же ящик, что у obd-app/scout.
+# Копируется только при первом запуске; без файла служба просто не пишет.
+MAIL=${COVERAGE_MAIL_SRC:-$HOME/.config/chekavto/scout/mail.json}
+if [ -f "$MAIL" ] && ! ssh "$HOST" test -s /etc/meshtrx-coverage/mail.json; then
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("via",None); print(json.dumps(d))' "$MAIL" \
+    | ssh "$HOST" 'install -d -m 700 /etc/meshtrx-coverage && umask 077 && cat > /etc/meshtrx-coverage/mail.json.new'
+fi
 ssh "$HOST" bash -s <<'REMOTE'
 set -euo pipefail
 id meshtrx-coverage >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin meshtrx-coverage
@@ -22,6 +29,13 @@ install -d -m 700 /etc/meshtrx-coverage /root/.config/meshtrx
 if [ ! -s /etc/meshtrx-coverage/env ]; then
   umask 077
   echo "COVERAGE_ADMIN_SECRET=$(openssl rand -hex 24)" > /etc/meshtrx-coverage/env
+fi
+if [ -s /etc/meshtrx-coverage/mail.json.new ]; then
+  mv /etc/meshtrx-coverage/mail.json.new /etc/meshtrx-coverage/mail.json
+fi
+if [ -f /etc/meshtrx-coverage/mail.json ]; then
+  chown root:meshtrx-coverage /etc/meshtrx-coverage /etc/meshtrx-coverage/mail.json
+  chmod 750 /etc/meshtrx-coverage; chmod 640 /etc/meshtrx-coverage/mail.json
 fi
 SECRET=$(sed -n 's/^COVERAGE_ADMIN_SECRET=//p' /etc/meshtrx-coverage/env)
 
