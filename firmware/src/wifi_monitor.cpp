@@ -2,6 +2,7 @@
 #include "version.h"
 #include "repeater.h"
 #include "lora_radio.h"
+#include "coverage_ping.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
@@ -110,6 +111,10 @@ static void handleRoot() {
 
   html += "<table>";
   html += "<tr><td>Прошивка</td><td class='val'>" + String(FW_VERSION) + "</td></tr>";
+  // Карта сети: что ответил сервер на последний «жив» и ключ этой ноды —
+  // по нему точку можно найти в админке
+  html += "<tr><td>Карта сети</td><td class='val'>" + coverageLastStatus() + "</td></tr>";
+  html += "<tr><td>Ключ для карты</td><td class='val'>" + coverageKeyFingerprint() + "</td></tr>";
   html += "<tr><td>Uptime</td><td class='val'>" + String(hours) + "h " + String(mins) + "m " + String(secs) + "s</td></tr>";
   html += "<tr><td>Channel</td><td class='val'>CH " + String(ch) + " &mdash; " + String(freq, 2) + " MHz</td></tr>";
   html += "<tr><td>TX Power</td><td class='val'>" + String(txPower) + " dBm</td></tr>";

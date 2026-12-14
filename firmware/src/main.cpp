@@ -32,6 +32,7 @@
 #include "test_console.h"
 #include "inbox.h"
 #include "range_test.h"
+#include "coverage_ping.h"
 
 // === Пины ===
 #define PIN_LED       35
@@ -396,6 +397,9 @@ void setup() {
     // WiFi веб-монитор
     wifiMonitorInit();
     xTaskCreatePinnedToCore(wifiMonitorTask, "wifi", 4096, nullptr, 1, nullptr, 1);
+
+    // Карта сети: раз в 15 минут «жив» на meshtrx.ru, если есть интернет
+    coveragePingStart();
 
     // Обработка кнопки USER в loop()
   } else {
