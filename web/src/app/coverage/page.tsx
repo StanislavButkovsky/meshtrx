@@ -67,10 +67,11 @@ export default function CoveragePage() {
         </ul>
       )}
 
+      {/* RU — тема «📍Покрытие» форума группы (id 1723): заявки пишут туда руками */}
       <section className="mt-10 p-6 rounded-xl border border-border bg-bg-card">
         <h2 className="text-xl font-bold mb-2">{t('coverage.how.title')}</h2>
         <p className="text-text-secondary mb-4">{t('coverage.how.text')}</p>
-        <a href={locale === 'ru' ? SITE.telegram : SITE.telegramEn} target="_blank" rel="noopener noreferrer"
+        <a href={locale === 'ru' ? `${SITE.telegram}/1723` : SITE.telegramEn} target="_blank" rel="noopener noreferrer"
            className="inline-block px-4 py-2 rounded-lg bg-accent text-bg font-semibold hover:bg-accent-dim">
           {t('coverage.how.link')}
         </a>
