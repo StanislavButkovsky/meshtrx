@@ -712,6 +712,8 @@ firmware 4.4.43 or newer.
 
 A first request appears on the map after review. The request is signed with a key kept only on this phone, so only this phone can change the point later: moved the repeater or raised it — send again and the point updates right away. To remove a point, write to the group.
 
+**"Alive" signal.** A repeater with firmware 4.4.44 connected to Wi-Fi with internet reports to the website every 15 minutes that it works. The message is signed with a key created inside the node; it carries no coordinates. It links to the map point by node ID (last 4 characters of the name, e.g. `C4C8`), so pick this very repeater when submitting from the app. Point colour on the map: green — signal within the last hour, yellow — within a day, red — silent for over a day, grey — sends no signals (no internet or older firmware). What the website answered to the last signal and the node key are on the repeater's Wi-Fi page.
+
 ### WiFi monitoring
 
 Once enabled, the device brings up WiFi:

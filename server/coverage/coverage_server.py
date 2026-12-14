@@ -51,7 +51,9 @@ LISTEN = ("127.0.0.1", int(os.environ.get("COVERAGE_PORT", "8787")))
 MAX_BODY = 8 * 1024
 MAX_PENDING = 200
 CLOCK_SKEW = 15 * 60          # допуск расхождения часов устройства, с
-SUBMITS_PER_HOUR = 20         # с одного адреса
+SUBMITS_PER_HOUR = 20         # заявок с одного адреса
+ALIVES_PER_HOUR = 60          # «жив» с одного адреса: несколько ретрансляторов
+                              # за одним роутером, каждый раз в 15 минут
 
 # Письмо о новой заявке — владельцу проекта с его же ящика mail.ru самому
 # себе (как в obd-app/scout). Файл кладёт install.sh, в репозитории его нет:
@@ -78,7 +80,10 @@ def load_state() -> dict:
         st = {}
     st.setdefault("points", [])
     st.setdefault("pending", [])
-    st.setdefault("keys", {})     # отпечаток ключа → {last_ts, point_id}
+    st.setdefault("keys", {})     # отпечаток ключа → {last_ts, point_id | alive_point}
+    # Ретрансляторы, приславшие «жив»: отпечаток → {node_id, first_seen,
+    # last_seen, fw, point_id}. Админка показывает и непривязанные.
+    st.setdefault("repeaters", {})
     return st
 
 
@@ -238,6 +243,43 @@ def notify_new(p: dict) -> None:
     threading.Thread(target=send, daemon=True).start()
 
 
+def bind_alive(st: dict, fp: str, point: dict) -> None:
+    """Ключ ретранслятора отмечает точку живой. Права менять точку он не
+    получает — место задают владелец из приложения или админка."""
+    old = point.get("alive_fp")
+    if old and old != fp and old in st["repeaters"]:
+        st["repeaters"][old].pop("point_id", None)
+    point["alive_fp"] = fp
+    r = st["repeaters"].setdefault(fp, {})
+    r["point_id"] = point["id"]
+    if r.get("last_seen"):
+        point["last_seen"] = r["last_seen"]
+
+
+def alive(st: dict, fp: str, k: dict, d: dict) -> tuple[int, dict]:
+    """«Жив» от ретранслятора (вызывается под lock)."""
+    node = text(d.get("node_id"), 8).upper()
+    r = st["repeaters"].setdefault(fp, {"first_seen": now_iso()})
+    r.update({"node_id": node, "last_seen": now_iso(),
+              "fw": text(d.get("fw"), 16) or None})
+    point = next((p for p in st["points"] if p.get("alive_fp") == fp), None)
+    if point is None and node:
+        # Первый «жив» с этим ID ноды: привязываемся к точке, у которой
+        # ретранслятор ещё не отзывался. Чужой ключ, назвавшийся тем же ID,
+        # может только отмечать точку живой — и админка покажет, какой ключ
+        # привязан, и даст перепривязать.
+        point = next((p for p in st["points"]
+                      if (p.get("node_id") or "").upper() == node and not p.get("alive_fp")), None)
+        if point is not None:
+            bind_alive(st, fp, point)
+    if point is None:
+        save_state(st)
+        return 202, {"status": "not_registered"}
+    point["last_seen"] = r["last_seen"]
+    save_state(st)
+    return 200, {"status": "alive", "id": point["id"]}
+
+
 def submit(d: dict, ip: str) -> tuple[int, dict]:
     fp = verify(d)
     ts = int(d.get("ts", 0))
@@ -256,21 +298,18 @@ def submit(d: dict, ip: str) -> tuple[int, dict]:
         k["last_ts"] = ts
         st["keys"][fp] = k
 
+        if kind == "alive":
+            return alive(st, fp, k, d)
+
         point = next((p for p in st["points"] if p.get("id") == k.get("point_id")), None)
         if point is not None:
             # Ключ уже одобрен: владелец обновляет свою точку сам
-            point["last_seen"] = now_iso()
-            if kind == "point":
-                upd = clean_point(d)
-                for f in ("name", "lat", "lon", "place", "height_m", "node_id"):
-                    point[f] = upd[f]
-                point["updated"] = now_iso()
+            upd = clean_point(d)
+            for f in ("name", "lat", "lon", "place", "height_m", "node_id"):
+                point[f] = upd[f]
+            point["updated"] = now_iso()
             save_state(st)
             return 200, {"status": "updated", "id": point["id"]}
-
-        if kind == "alive":
-            save_state(st)
-            return 202, {"status": "not_registered"}
 
         p = clean_point(d)
         if not d.get("consent"):
@@ -290,11 +329,52 @@ def submit(d: dict, ip: str) -> tuple[int, dict]:
     return 202, {"status": "pending"}
 
 
+def link_known_repeater(st: dict, point: dict) -> None:
+    """Ретранслятор с тем же ID уже присылал «жив», а точку добавили только
+    сейчас — привязать сразу, не дожидаясь следующего сигнала."""
+    node = (point.get("node_id") or "").upper()
+    if not node:
+        return
+    taken = {x.get("alive_fp") for x in st["points"]}
+    cands = [(fp, r) for fp, r in st["repeaters"].items()
+             if r.get("node_id") == node and fp not in taken]
+    if cands:
+        fp, _ = max(cands, key=lambda c: c[1].get("last_seen", ""))
+        bind_alive(st, fp, point)
+
+
 def admin(path: str, d: dict) -> tuple[int, dict]:
     with lock:
         st = load_state()
         if path == "state":
-            return 200, {"points": st["points"], "pending": st["pending"]}
+            reps = [{"fp": fp, **r} for fp, r in st["repeaters"].items()]
+            reps.sort(key=lambda r: r.get("last_seen", ""), reverse=True)
+            return 200, {"points": st["points"], "pending": st["pending"], "repeaters": reps}
+
+        if path == "bind":                        # ключ ретранслятора → точка
+            fp = text(d.get("fp"), 32)
+            pid = text(d.get("id"), 20)
+            point = next((x for x in st["points"] if x["id"] == pid), None)
+            if fp not in st["repeaters"] or point is None:
+                return 404, {"error": "нет такого ретранслятора или точки"}
+            for x in st["points"]:
+                if x is not point and x.get("alive_fp") == fp:
+                    x.pop("alive_fp", None)
+            bind_alive(st, fp, point)
+            save_state(st)
+            return 200, {"status": "bound"}
+
+        if path == "unbind":                      # отвязать ретранслятор от точки
+            pid = text(d.get("id"), 20)
+            point = next((x for x in st["points"] if x["id"] == pid), None)
+            if point is None:
+                return 404, {"error": "точки нет"}
+            fp = point.pop("alive_fp", None)
+            point.pop("last_seen", None)
+            if fp in st["repeaters"]:
+                st["repeaters"][fp].pop("point_id", None)
+            save_state(st)
+            return 200, {"status": "unbound"}
 
         if path == "point":                       # добавить или изменить
             p = clean_point(d)
@@ -308,6 +388,8 @@ def admin(path: str, d: dict) -> tuple[int, dict]:
                           "source": "admin"})
                 st["points"].append(p)
                 cur = p
+            if not cur.get("alive_fp"):
+                link_known_repeater(st, cur)
             save_state(st)
             return 200, {"point": cur}
 
@@ -318,6 +400,9 @@ def admin(path: str, d: dict) -> tuple[int, dict]:
             for k in st["keys"].values():
                 if k.get("point_id") == pid:
                     k.pop("point_id", None)
+            for r in st["repeaters"].values():
+                if r.get("point_id") == pid:
+                    r.pop("point_id", None)
             save_state(st)
             return 200, {"deleted": before - len(st["points"])}
 
@@ -330,9 +415,10 @@ def admin(path: str, d: dict) -> tuple[int, dict]:
             if path == "approve":
                 p = clean_point({**req, **(d.get("overrides") or {})})
                 p.update({"id": "pt-" + secrets.token_hex(4), "added": now_iso(),
-                          "source": "app", "last_seen": req["received"]})
+                          "source": "app"})
                 st["points"].append(p)
                 st["keys"].setdefault(req["key_fp"], {})["point_id"] = p["id"]
+                link_known_repeater(st, p)
             save_state(st)
             return 200, {"status": path}
 
@@ -373,11 +459,14 @@ class Handler(BaseHTTPRequestHandler):
         ip = self.headers.get("X-Real-IP", self.client_address[0])
         try:
             if path == "/api/coverage/submit" and method == "POST":
-                hits = [t for t in rate.get(ip, []) if t > time.time() - 3600]
-                if len(hits) >= SUBMITS_PER_HOUR:
+                d = self.body()
+                is_alive = d.get("kind") == "alive"
+                bucket = ("a:" if is_alive else "p:") + ip
+                hits = [t for t in rate.get(bucket, []) if t > time.time() - 3600]
+                if len(hits) >= (ALIVES_PER_HOUR if is_alive else SUBMITS_PER_HOUR):
                     return self.reply(429, {"error": "слишком часто"})
-                rate[ip] = hits + [time.time()]
-                return self.reply(*submit(self.body(), ip))
+                rate[bucket] = hits + [time.time()]
+                return self.reply(*submit(d, ip))
             if path.startswith("/api/coverage/admin/"):
                 if not self.is_admin():
                     return self.reply(403, {"error": "нет доступа"})

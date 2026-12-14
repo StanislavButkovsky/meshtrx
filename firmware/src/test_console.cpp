@@ -7,6 +7,7 @@
 #include <stdarg.h>
 #include "test_console.h"
 #include "range_test.h"
+#include "coverage_ping.h"
 #include "usb_link.h"
 #include "packet.h"
 #include "lora_radio.h"
@@ -388,6 +389,18 @@ static void handleLine(char* line) {
     uint16_t v = parseDest(d);
     uint8_t dest[2] = { (uint8_t)(v & 0xFF), (uint8_t)(v >> 8) };
     rangeSendPing(dest, sq ? (uint8_t)atoi(sq) : 1);
+    return;
+  }
+  // Подпись пинга для карты сети без сети: COVSIGN <ts> <nonce>. Стенд
+  // проверяет её тем же кодом, что и сервер.
+  if (strcmp(cmd, "COVSIGN") == 0) {
+    char* ts = nextTok(&p);
+    char* nonce = nextTok(&p);
+    if (!ts || !nonce) { evt("EVT ERR cmd=COVSIGN reason=need_args\n"); return; }
+    String j = coverageSignedJson((uint32_t)strtoul(ts, nullptr, 10), nonce);
+    // Строка длиннее буфера evt() — пишем её одним куском сами
+    String line = "EVT COVSIGN fp=" + coverageKeyFingerprint() + " json=" + j + "\n";
+    Serial.write((const uint8_t*)line.c_str(), line.length());
     return;
   }
   if (strcmp(cmd, "PTTBTN") == 0) {

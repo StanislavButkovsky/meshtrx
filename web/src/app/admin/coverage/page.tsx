@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useLanguage } from '@/components/LanguageProvider';
-import { esc, type CoveragePoint } from '@/components/coverage/CoverageMap';
+import { esc, aliveState, ALIVE_COLOR, type CoveragePoint } from '@/components/coverage/CoverageMap';
 
 const CoverageMap = dynamic(() => import('@/components/coverage/CoverageMap'), { ssr: false });
 
 // Управление картой сети. Страница и её API закрыты паролем на уровне nginx
 // (браузер спросит его сам); в сборке сайта здесь только оболочка без данных.
 
-type AdminPoint = CoveragePoint & { node_id?: string | null; source?: string };
+type AdminPoint = CoveragePoint & { node_id?: string | null; source?: string; alive_fp?: string };
+// Ретранслятор, приславший «жив»; point_id — к какой точке привязан
+type Repeater = { fp: string; node_id: string; first_seen: string; last_seen: string; fw?: string; point_id?: string };
 type Pending = AdminPoint & { pid: string; received: string; key_fp: string };
 
 const API = '/api/coverage/admin/';
@@ -30,12 +32,13 @@ export default function CoverageAdmin() {
   const { t, locale } = useLanguage();
   const [points, setPoints] = useState<AdminPoint[]>([]);
   const [pending, setPending] = useState<Pending[]>([]);
+  const [repeaters, setRepeaters] = useState<Repeater[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState('');
   const [focus, setFocus] = useState<CoveragePoint | null>(null);
 
   const reload = useCallback(() => {
-    call('state').then((d) => { setPoints(d.points); setPending(d.pending); setError(''); })
+    call('state').then((d) => { setPoints(d.points); setPending(d.pending); setRepeaters(d.repeaters ?? []); setError(''); })
       .catch((e) => setError(String(e.message)));
   }, []);
   useEffect(reload, [reload]);
@@ -117,17 +120,52 @@ export default function CoverageAdmin() {
           {points.map((p) => (
             <li key={p.id} className="px-4 py-3 flex flex-wrap items-center gap-3">
               <button onClick={() => setFocus(p)} className="text-left flex-1 min-w-[240px]">
+                <span className="inline-block w-2.5 h-2.5 rounded-full mr-2 align-middle"
+                  style={{ background: ALIVE_COLOR[aliveState(p)] }} />
                 <span className="font-semibold">{p.name}</span>
+                {p.node_id && <span className="text-text-secondary"> · {p.node_id}</span>}
                 {p.place && <span className="text-text-secondary"> — {p.place}</span>}
                 <span className="block text-xs text-text-secondary">
-                  {p.lat}, {p.lon} · {p.source}{p.last_seen ? ` · ${t('coverage.seen')} ${when(p.last_seen)}` : ''}
+                  {p.lat}, {p.lon} · {p.source} · {t('coverage.added')} {when(p.added)}
+                  {p.last_seen ? ` · ${t('coverage.seen')} ${when(p.last_seen)}` : ` · ${t('coverage.noSignal')}`}
+                  {p.alive_fp ? ` · ${t('admin.key')} ${p.alive_fp}` : ''}
                 </span>
               </button>
+              {p.alive_fp && (
+                <button onClick={() => confirm(t('admin.confirmUnbind')) && act('unbind', { id: p.id })}
+                  className={`${btn} border border-border`}>{t('admin.unbind')}</button>
+              )}
               <button onClick={() => edit(p)} className={`${btn} border border-border`}>{t('admin.edit')}</button>
               <button onClick={() => confirm(t('admin.confirmDelete')) && act('delete', { id: p.id })}
                 className={`${btn} border border-red-500 text-red-300`}>{t('admin.delete')}</button>
             </li>
           ))}
+        </ul>
+      )}
+
+      <h2 className="text-xl font-bold mt-8 mb-1">{t('admin.repeaters')} ({repeaters.length})</h2>
+      <p className="text-xs text-text-secondary mb-3">{t('admin.repeatersHint')}</p>
+      {repeaters.length === 0 ? <p className="text-text-secondary">{t('admin.none')}</p> : (
+        <ul className="divide-y divide-border border border-border rounded-xl bg-bg-card">
+          {repeaters.map((r) => {
+            const bound = points.find((p) => p.id === r.point_id);
+            return (
+              <li key={r.fp} className="px-4 py-3 flex flex-wrap items-center gap-3">
+                <div className="flex-1 min-w-[240px]">
+                  <span className="font-semibold">{r.node_id || '—'}</span>
+                  <span className="text-text-secondary"> · {t('admin.key')} {r.fp}{r.fw ? ` · ${r.fw}` : ''}</span>
+                  <span className="block text-xs text-text-secondary">
+                    {t('coverage.seen')} {when(r.last_seen)} · {bound ? `→ ${bound.name}` : t('admin.unbound')}
+                  </span>
+                </div>
+                <select defaultValue="" onChange={(e) => e.target.value && act('bind', { fp: r.fp, id: e.target.value })}
+                  className="rounded-lg bg-bg border border-border px-2 py-1.5 text-sm">
+                  <option value="">{t('admin.bindTo')}</option>
+                  {points.map((p) => <option key={p.id} value={p.id}>{p.name}{p.node_id ? ` (${p.node_id})` : ''}</option>)}
+                </select>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

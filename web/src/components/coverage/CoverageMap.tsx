@@ -33,6 +33,24 @@ interface Props {
 
 const ACCENT = '#FABE14';
 
+// Ретранслятор с интернетом раз в 15 минут присылает «жив» (прошивка 4.4.44,
+// coverage_ping.cpp). По давности последнего сигнала — цвет точки.
+export type Alive = 'online' | 'recent' | 'stale' | 'none';
+const HOUR = 3600 * 1000;
+export function aliveState(p: CoveragePoint, now = Date.now()): Alive {
+  if (!p.last_seen) return 'none';
+  const age = now - new Date(p.last_seen).getTime();
+  if (age <= HOUR) return 'online';          // пропущено не больше трёх сигналов
+  if (age <= 24 * HOUR) return 'recent';
+  return 'stale';
+}
+export const ALIVE_COLOR: Record<Alive, string> = {
+  online: '#22C55E',   // на связи
+  recent: ACCENT,      // отзывался за сутки
+  stale: '#EF4444',    // давно молчит
+  none: '#94A3B8',     // сигналов не шлёт (нет интернета или старая прошивка)
+};
+
 // Названия и места приходят из заявок, а всплывающее окно Leaflet вставляет
 // HTML как есть: всё пользовательское — только через esc().
 export function esc(s: unknown): string {
@@ -81,11 +99,11 @@ export default function CoverageMap({ points, popup, onPick, focus, height = '48
     for (const p of points) {
       if (p.radius_km) {
         mod.circle([p.lat, p.lon], {
-          radius: p.radius_km * 1000, color: ACCENT, weight: 1, fillOpacity: 0.08,
+          radius: p.radius_km * 1000, color: ALIVE_COLOR[aliveState(p)], weight: 1, fillOpacity: 0.08,
         }).addTo(g);
       }
       mod.circleMarker([p.lat, p.lon], {
-        radius: 8, color: '#0E1A33', weight: 2, fillColor: ACCENT, fillOpacity: 1,
+        radius: 8, color: '#0E1A33', weight: 2, fillColor: ALIVE_COLOR[aliveState(p)], fillOpacity: 1,
       }).bindPopup(popup(p)).addTo(g);
     }
     if (points.length === 1) {
