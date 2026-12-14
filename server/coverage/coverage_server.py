@@ -30,10 +30,12 @@ import json
 import os
 import re
 import secrets
+import smtplib
 import sys
 import threading
 import time
 from datetime import datetime, timezone
+from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from cryptography.exceptions import InvalidSignature
@@ -51,8 +53,15 @@ MAX_PENDING = 200
 CLOCK_SKEW = 15 * 60          # допуск расхождения часов устройства, с
 SUBMITS_PER_HOUR = 20         # с одного адреса
 
+# Письмо о новой заявке — владельцу проекта с его же ящика mail.ru самому
+# себе (как в obd-app/scout). Файл кладёт install.sh, в репозитории его нет:
+# {"user": "...@mail.ru", "pass": "<пароль для внешних приложений>", "to": "..."}
+MAIL_FILE = os.environ.get("COVERAGE_MAIL", "/etc/meshtrx-coverage/mail.json")
+MAILS_PER_DAY = 30            # чтобы поток поддельных заявок не завалил ящик
+
 lock = threading.Lock()
 rate: dict[str, list[float]] = {}
+mails: list[float] = []
 
 
 def now_iso() -> str:
@@ -181,6 +190,54 @@ def verify(d: dict) -> str:
 
 # --- обработчики -----------------------------------------------------------
 
+def notify_new(p: dict) -> None:
+    """Письмо «новый ретранслятор ждёт одобрения». В отдельном потоке:
+    заявка от приложения не ждёт почтовый сервер, а сбой почты её не ломает."""
+    if not os.path.exists(MAIL_FILE):
+        return
+    t = time.time()
+    with lock:
+        mails[:] = [x for x in mails if t - x < 86400]
+        if len(mails) >= MAILS_PER_DAY:
+            return
+        mails.append(t)
+
+    def send():
+        try:
+            with open(MAIL_FILE) as f:
+                m = json.load(f)
+            lines = [
+                f"Название: {p['name']}",
+                f"Нода: {p.get('node_id') or '—'}",
+                f"Место: {p.get('place') or '—'}",
+                f"Высота: {p['height_m']} м" if p.get("height_m") is not None else "Высота: —",
+                f"Координаты: {p['lat']}, {p['lon']}",
+                f"На карте: https://www.openstreetmap.org/?mlat={p['lat']}&mlon={p['lon']}#map=17/{p['lat']}/{p['lon']}",
+                f"Получена: {p['received']}",
+                "",
+                "Одобрить или отклонить: https://meshtrx.ru/admin/coverage/",
+            ]
+            msg = EmailMessage()
+            msg["From"] = m["user"]
+            msg["To"] = m.get("to") or m["user"]
+            msg["Subject"] = f"MeshTRX: новый ретранслятор на карту — {p['name']}"
+            msg.set_content("\n".join(lines))
+            host, port = m.get("host", "smtp.mail.ru"), int(m.get("port", 587))
+            if port == 465:
+                srv = smtplib.SMTP_SSL(host, port, timeout=20)
+            else:
+                srv = smtplib.SMTP(host, port, timeout=20)
+                srv.starttls()
+            with srv:
+                srv.login(m["user"], m["pass"])
+                srv.send_message(msg)
+            print(f"письмо о заявке {p['pid']} отправлено", file=sys.stderr)
+        except Exception as e:  # noqa: BLE001 — почта не должна ронять службу
+            print(f"письмо о заявке {p.get('pid')} не ушло: {e!r}", file=sys.stderr)
+
+    threading.Thread(target=send, daemon=True).start()
+
+
 def submit(d: dict, ip: str) -> tuple[int, dict]:
     fp = verify(d)
     ts = int(d.get("ts", 0))
@@ -229,6 +286,7 @@ def submit(d: dict, ip: str) -> tuple[int, dict]:
         })
         st["pending"].append(p)
         save_state(st)
+    notify_new(p)
     return 202, {"status": "pending"}
 
 
