@@ -8,9 +8,10 @@ import { useLanguage } from '@/components/LanguageProvider';
 //
 // Пишется по фактам кода, а не по шаблону: своих серверов для данных людей
 // у проекта нет, всё живёт на телефоне и уходит только по радио на рации
-// других людей. Поменяется поведение приложения — поменять и этот текст.
+// других людей. Исключение — карта сети (server/coverage): точки ретрансляторов
+// по желанию владельцев. Поменяется поведение приложения — поменять и этот текст.
 
-const EDITION = { ru: '13 октября 2026', en: 'October 13, 2026' };
+const EDITION = { ru: '14 декабря 2026', en: 'December 14, 2026' };
 const EMAIL = 'stanislav.butkovskiy@mail.ru';
 
 type Section = { h: string; p: string[] };
@@ -27,7 +28,7 @@ const RU: Section[] = [
   {
     h: '2. Главное коротко',
     p: [
-      'У MeshTRX нет учётных записей и нет серверов, на которых хранились бы ваши сообщения, голос, контакты или координаты. Всё, что вы видите в Приложении, хранится только на вашем телефоне. Голос, текст, файлы и координаты уходят по радио на рации других людей — только когда вы сами говорите, отправляете или включили маяк. Оператор этих данных не получает.',
+      'У MeshTRX нет учётных записей и нет серверов, на которых хранились бы ваши сообщения, голос, контакты или координаты. Исключение одно — карта сети: точку ретранслятора туда добавляют только по желанию его владельца (п. 3.6). Всё, что вы видите в Приложении, хранится только на вашем телефоне. Голос, текст, файлы и координаты уходят по радио на рации других людей — только когда вы сами говорите, отправляете или включили маяк. Оператор этих данных не получает.',
     ],
   },
   {
@@ -38,7 +39,8 @@ const RU: Section[] = [
       '3.3. Приложение — передача по радио. Приложение работает через радиомодуль LoRa, подключённый к телефону по Bluetooth. По вашему действию модуль передаёт в эфир: голос — только пока нажата кнопка передачи или работает голосовая активация; текстовые сообщения, фотографии и файлы — только те, что вы отправили; ваш позывной; координаты вашего местоположения — в периодическом маяке, если вы разрешили Приложению доступ к местоположению. Эти данные получают рации других пользователей в зоне связи. Оператор их не получает и не хранит.',
       '3.4. Радиоэфир общедоступен: без ключа шифрования переданное может принять любой с совместимым приёмником. Приложение позволяет задать общий ключ группы (шифрование AES-256); тогда голос и текст могут прочитать только рации с тем же ключом. Решение о шифровании и о передаче координат принимает пользователь.',
       '3.5. Приложение — обращения в интернет. Раз в сутки и по кнопке «Проверить обновления» Приложение запрашивает с Сайта файл https://meshtrx.ru/latest.json с номерами последних версий; при этом сервер видит IP-адрес (п. 3.1). Карта в Android-версии загружает изображения местности с серверов OpenStreetMap (OpenStreetMap Foundation): им передаются IP-адрес и границы показываемого участка карты. В iOS-версии карта работает через Apple MapKit на условиях Apple. Другие данные Приложение в интернет не отправляет, рекламы и аналитики в нём нет.',
-      '3.6. Оператор не обрабатывает специальные категории персональных данных и биометрические персональные данные и не принимает решений, порождающих юридические последствия, на основании исключительно автоматизированной обработки.',
+      '3.6. Карта сети. На странице https://meshtrx.ru/coverage/ показаны ретрансляторы, которые владельцы сами решили открыть для всех. По заявке владельца (из Приложения, с ретранслятора или по его сообщению Оператору) хранятся и публикуются: название ретранслятора, его координаты — точно, как указал владелец, — высота установки, описание места и, если указаны, канал и примерная дальность, а также время последнего выхода ретранслятора на связь. Для заявки из Приложения или с ретранслятора дополнительно хранится открытый ключ устройства, чтобы точку мог менять только её владелец, и усечённый хэш IP-адреса отправителя для защиты от злоупотреблений; они не публикуются. Первая заявка публикуется после проверки Оператором. Точка удаляется по первой просьбе владельца по адресу ниже или в группе проекта.',
+      '3.7. Оператор не обрабатывает специальные категории персональных данных и биометрические персональные данные и не принимает решений, порождающих юридические последствия, на основании исключительно автоматизированной обработки.',
     ],
   },
   {
@@ -81,7 +83,7 @@ const EN: Section[] = [
   {
     h: '2. In short',
     p: [
-      'MeshTRX has no accounts and no servers that store your messages, voice, contacts or location. Everything you see in the App stays on your phone. Voice, text, files and coordinates go over the radio to other people\'s radios — only when you talk, send something or have the beacon on. The Operator never receives this data.',
+      'MeshTRX has no accounts and no servers that store your messages, voice, contacts or location. The one exception is the network map: a repeater is added there only at its owner\'s wish (see 3.6). Everything you see in the App stays on your phone. Voice, text, files and coordinates go over the radio to other people\'s radios — only when you talk, send something or have the beacon on. The Operator never receives this data.',
     ],
   },
   {
@@ -92,6 +94,7 @@ const EN: Section[] = [
       '3.3. App — over the radio. On your action the LoRa module transmits: voice only while push-to-talk or voice activation is on; texts, photos and files you send; your callsign; your coordinates in the periodic beacon if you granted location access. Other users\' radios in range receive this; the Operator does not.',
       '3.4. The radio channel is public: without an encryption key anyone with a compatible receiver can receive it. You can set a shared group key (AES-256) so that only radios with the same key can read voice and text.',
       '3.5. App — internet. Once a day and on "Check for updates" the App fetches https://meshtrx.ru/latest.json (the server sees your IP, see 3.1). The Android map loads tiles from OpenStreetMap servers, which receive your IP and the visible map area; the iOS map uses Apple MapKit under Apple\'s terms. Nothing else is sent; there are no ads and no analytics.',
+      '3.6. Network map. The page https://meshtrx.com/coverage/ shows repeaters their owners chose to open to everyone. On the owner\'s request (from the App, from the repeater, or by a message to the Operator) we store and publish the repeater name, its coordinates exactly as given by the owner, mounting height, place description and, if given, channel and approximate range, plus when the repeater was last heard from. For requests from the App or the repeater we also keep the device public key, so that only the owner can change the point, and a truncated hash of the sender IP address against abuse; these are not published. A first request is published after review by the Operator. A point is removed on the owner\'s first request to the address below or in the project group.',
     ],
   },
   {

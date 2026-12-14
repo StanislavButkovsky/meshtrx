@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+"""
+Карта покрытия MeshTRX: приём точек ретрансляторов и админка.
+
+Сайт статический, поэтому точки живут не в его сборке, а в файле
+coverage.json, который nginx отдаёт как статику, а эта служба переписывает.
+Новая точка появляется на карте без пересборки и выкладки сайта.
+
+Откуда приходят точки:
+  * админка (/admin/coverage/ на сайте) — руками, сразу на карту;
+  * приложение и сам ретранслятор — подписанной заявкой на /api/coverage/submit.
+
+Подпись — ECDSA P-256 / SHA-256, закрытый ключ не покидает устройство. Она
+доказывает, что заявку прислал владелец ключа, и только он может потом
+двигать или обновлять свою точку. От новых фальшивых точек подпись не
+защищает — ключ может сделать кто угодно, — поэтому первая заявка нового
+ключа всегда ждёт одобрения в админке.
+
+Слушает только 127.0.0.1. Админские пути nginx закрывает паролем и
+дописывает заголовок с общим секретом — без него служба их не выполнит,
+даже если запрос придёт к ней в обход nginx.
+
+Только стандартная библиотека и cryptography (есть в системе).
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+
+DATA_DIR = os.environ.get("COVERAGE_DATA", "/var/lib/meshtrx-coverage")
+STATE_FILE = os.path.join(DATA_DIR, "state.json")
+PUBLIC_FILE = os.path.join(DATA_DIR, "public", "coverage.json")
+ADMIN_SECRET = os.environ.get("COVERAGE_ADMIN_SECRET", "")
+LISTEN = ("127.0.0.1", int(os.environ.get("COVERAGE_PORT", "8787")))
+
+MAX_BODY = 8 * 1024
+MAX_PENDING = 200
+CLOCK_SKEW = 15 * 60          # допуск расхождения часов устройства, с
+SUBMITS_PER_HOUR = 20         # с одного адреса
+
+lock = threading.Lock()
+rate: dict[str, list[float]] = {}
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+# --- хранилище -------------------------------------------------------------
+
+def load_state() -> dict:
+    try:
+        with open(STATE_FILE, encoding="utf-8") as f:
+            st = json.load(f)
+    except FileNotFoundError:
+        st = {}
+    st.setdefault("points", [])
+    st.setdefault("pending", [])
+    st.setdefault("keys", {})     # отпечаток ключа → {last_ts, point_id}
+    return st
+
+
+def atomic_write(path: str, data: str, mode: int) -> None:
+    tmp = f"{path}.tmp{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(data)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+PUBLIC_FIELDS = ("id", "name", "lat", "lon", "height_m", "place",
+                 "radius_km", "channel", "added", "updated", "last_seen")
+
+
+def save_state(st: dict) -> None:
+    atomic_write(STATE_FILE, json.dumps(st, ensure_ascii=False, indent=1), 0o600)
+    pub = {
+        "updated": now_iso(),
+        "points": [{k: p.get(k) for k in PUBLIC_FIELDS if p.get(k) is not None}
+                   for p in st["points"]],
+    }
+    atomic_write(PUBLIC_FILE, json.dumps(pub, ensure_ascii=False), 0o644)
+
+
+# --- проверка полей --------------------------------------------------------
+
+CTRL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def text(v, limit: int) -> str:
+    if v is None:
+        return ""
+    if not isinstance(v, str):
+        raise ValueError("ожидалась строка")
+    return CTRL.sub(" ", v).strip()[:limit]
+
+
+def number(v, lo: float, hi: float, name: str, optional=False):
+    if v in (None, "") and optional:
+        return None
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name}: не число")
+    if not (lo <= x <= hi):
+        raise ValueError(f"{name}: вне диапазона {lo}…{hi}")
+    return x
+
+
+def clean_point(d: dict) -> dict:
+    """Поля точки, которые можно задать руками или заявкой."""
+    name = text(d.get("name"), 40)
+    if not name:
+        raise ValueError("нужно название")
+    p = {
+        "name": name,
+        "lat": round(number(d.get("lat"), -90, 90, "широта"), 6),
+        "lon": round(number(d.get("lon"), -180, 180, "долгота"), 6),
+        "place": text(d.get("place"), 120) or None,
+        "node_id": text(d.get("node_id"), 8).upper() or None,
+    }
+    h = number(d.get("height_m"), -500, 9000, "высота", optional=True)
+    p["height_m"] = int(h) if h is not None else None
+    r = number(d.get("radius_km"), 0, 100, "радиус", optional=True)
+    p["radius_km"] = round(r, 2) if r is not None else None
+    ch = number(d.get("channel"), 0, 22, "канал", optional=True)
+    p["channel"] = int(ch) if ch is not None else None
+    return p
+
+
+# --- подпись ---------------------------------------------------------------
+
+def canonical(d: dict) -> bytes:
+    """Подписываемая строка. Порядок и формат полей — часть протокола:
+    приложение и прошивка собирают её так же, байт в байт."""
+    def num(v, fmt):
+        return "" if v in (None, "") else format(float(v), fmt)
+    return "\n".join([
+        "meshtrx-coverage-v1",
+        str(d.get("kind", "point")),
+        str(d.get("node_id", "")).upper(),
+        num(d.get("lat"), ".6f"),
+        num(d.get("lon"), ".6f"),
+        "" if d.get("height_m") in (None, "") else str(int(d["height_m"])),
+        str(d.get("name", "")),
+        str(d.get("place", "")),
+        str(int(d.get("ts", 0))),
+        str(d.get("nonce", "")),
+    ]).encode("utf-8")
+
+
+def verify(d: dict) -> str:
+    """Проверить подпись, вернуть отпечаток ключа."""
+    try:
+        der = base64.b64decode(d["pubkey"], validate=True)
+        sig = base64.b64decode(d["sig"], validate=True)
+        key = serialization.load_der_public_key(der)
+    except Exception:
+        raise ValueError("ключ или подпись не читаются")
+    if not isinstance(key, ec.EllipticCurvePublicKey) or key.curve.name != "secp256r1":
+        raise ValueError("нужен ключ P-256")
+    try:
+        key.verify(sig, canonical(d), ec.ECDSA(hashes.SHA256()))
+    except InvalidSignature:
+        raise ValueError("подпись не сходится")
+    return hashlib.sha256(der).hexdigest()[:16]
+
+
+# --- обработчики -----------------------------------------------------------
+
+def submit(d: dict, ip: str) -> tuple[int, dict]:
+    fp = verify(d)
+    ts = int(d.get("ts", 0))
+    if abs(ts - time.time()) > CLOCK_SKEW:
+        return 400, {"error": "время на устройстве расходится с сервером"}
+    kind = d.get("kind", "point")
+    if kind not in ("point", "alive"):
+        return 400, {"error": "неизвестный вид заявки"}
+
+    with lock:
+        st = load_state()
+        k = st["keys"].get(fp, {})
+        # Повтор перехваченной заявки: время у каждой следующей — больше
+        if ts <= k.get("last_ts", 0):
+            return 409, {"error": "повтор заявки"}
+        k["last_ts"] = ts
+        st["keys"][fp] = k
+
+        point = next((p for p in st["points"] if p.get("id") == k.get("point_id")), None)
+        if point is not None:
+            # Ключ уже одобрен: владелец обновляет свою точку сам
+            point["last_seen"] = now_iso()
+            if kind == "point":
+                upd = clean_point(d)
+                for f in ("name", "lat", "lon", "place", "height_m", "node_id"):
+                    point[f] = upd[f]
+                point["updated"] = now_iso()
+            save_state(st)
+            return 200, {"status": "updated", "id": point["id"]}
+
+        if kind == "alive":
+            save_state(st)
+            return 202, {"status": "not_registered"}
+
+        p = clean_point(d)
+        if not d.get("consent"):
+            return 400, {"error": "нужно согласие на публикацию места"}
+        st["pending"] = [x for x in st["pending"] if x.get("key_fp") != fp]
+        if len(st["pending"]) >= MAX_PENDING:
+            return 503, {"error": "очередь заявок переполнена"}
+        p.update({
+            "pid": secrets.token_hex(4),
+            "key_fp": fp,
+            "received": now_iso(),
+            "ip_hash": hashlib.sha256(ip.encode()).hexdigest()[:8],
+        })
+        st["pending"].append(p)
+        save_state(st)
+    return 202, {"status": "pending"}
+
+
+def admin(path: str, d: dict) -> tuple[int, dict]:
+    with lock:
+        st = load_state()
+        if path == "state":
+            return 200, {"points": st["points"], "pending": st["pending"]}
+
+        if path == "point":                       # добавить или изменить
+            p = clean_point(d)
+            pid = text(d.get("id"), 20)
+            cur = next((x for x in st["points"] if x["id"] == pid), None) if pid else None
+            if cur:
+                cur.update(p)
+                cur["updated"] = now_iso()
+            else:
+                p.update({"id": "pt-" + secrets.token_hex(4), "added": now_iso(),
+                          "source": "admin"})
+                st["points"].append(p)
+                cur = p
+            save_state(st)
+            return 200, {"point": cur}
+
+        if path == "delete":
+            pid = text(d.get("id"), 20)
+            before = len(st["points"])
+            st["points"] = [x for x in st["points"] if x["id"] != pid]
+            for k in st["keys"].values():
+                if k.get("point_id") == pid:
+                    k.pop("point_id", None)
+            save_state(st)
+            return 200, {"deleted": before - len(st["points"])}
+
+        if path in ("approve", "reject"):
+            pid = text(d.get("pid"), 20)
+            req = next((x for x in st["pending"] if x["pid"] == pid), None)
+            if not req:
+                return 404, {"error": "заявки нет"}
+            st["pending"].remove(req)
+            if path == "approve":
+                p = clean_point({**req, **(d.get("overrides") or {})})
+                p.update({"id": "pt-" + secrets.token_hex(4), "added": now_iso(),
+                          "source": "app", "last_seen": req["received"]})
+                st["points"].append(p)
+                st["keys"].setdefault(req["key_fp"], {})["point_id"] = p["id"]
+            save_state(st)
+            return 200, {"status": path}
+
+    return 404, {"error": "нет такого действия"}
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "meshtrx-coverage"
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
+
+    def reply(self, code: int, body: dict):
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self) -> dict:
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_BODY:
+            raise ValueError("слишком большой запрос")
+        raw = self.rfile.read(n) if n else b"{}"
+        d = json.loads(raw or b"{}")
+        if not isinstance(d, dict):
+            raise ValueError("ожидался объект JSON")
+        return d
+
+    def is_admin(self) -> bool:
+        got = self.headers.get("X-Coverage-Admin", "")
+        return bool(ADMIN_SECRET) and hmac.compare_digest(got, ADMIN_SECRET)
+
+    def route(self, method: str):
+        path = self.path.split("?", 1)[0]
+        ip = self.headers.get("X-Real-IP", self.client_address[0])
+        try:
+            if path == "/api/coverage/submit" and method == "POST":
+                hits = [t for t in rate.get(ip, []) if t > time.time() - 3600]
+                if len(hits) >= SUBMITS_PER_HOUR:
+                    return self.reply(429, {"error": "слишком часто"})
+                rate[ip] = hits + [time.time()]
+                return self.reply(*submit(self.body(), ip))
+            if path.startswith("/api/coverage/admin/"):
+                if not self.is_admin():
+                    return self.reply(403, {"error": "нет доступа"})
+                action = path[len("/api/coverage/admin/"):]
+                if (action == "state") != (method == "GET"):
+                    return self.reply(405, {"error": "не тот метод"})
+                return self.reply(*admin(action, self.body() if method == "POST" else {}))
+            return self.reply(404, {"error": "нет такого адреса"})
+        except (ValueError, KeyError, json.JSONDecodeError) as e:
+            return self.reply(400, {"error": str(e) or "неверный запрос"})
+
+    def do_GET(self):
+        self.route("GET")
+
+    def do_POST(self):
+        self.route("POST")
+
+
+def main():
+    os.makedirs(os.path.join(DATA_DIR, "public"), exist_ok=True)
+    if not ADMIN_SECRET:
+        sys.stderr.write("COVERAGE_ADMIN_SECRET не задан — админка отключена\n")
+    with lock:
+        if not os.path.exists(PUBLIC_FILE):
+            save_state(load_state())
+    ThreadingHTTPServer(LISTEN, Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

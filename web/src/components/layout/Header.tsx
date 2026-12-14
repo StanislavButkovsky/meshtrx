@@ -11,6 +11,7 @@ const NAV_ITEMS: { href: string; key: TranslationKey }[] = [
   { href: '/', key: 'nav.home' },
   { href: '/download/', key: 'nav.download' },
   { href: '/flash/', key: 'nav.flash' },
+  { href: '/coverage/', key: 'nav.coverage' },
   { href: '/docs/', key: 'nav.docs' },
   { href: '/articles/', key: 'nav.articles' },
   { href: '/about/', key: 'nav.about' },

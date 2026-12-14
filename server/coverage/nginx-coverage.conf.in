@@ -1,0 +1,35 @@
+# Карта покрытия: подключается в server-блок meshtrx (443) строкой include.
+# Файл собирает server/coverage/install.sh — секрет подставляется на сервере.
+
+# Точки для карты: сайт берёт их как статику, служба переписывает файл
+location = /coverage.json {
+    alias /var/lib/meshtrx-coverage/public/coverage.json;
+    default_type application/json;
+    add_header Cache-Control "no-cache";
+}
+
+# Заявки от приложения и ретранслятора — без пароля, их проверяет подпись
+location = /api/coverage/submit {
+    limit_except POST { deny all; }
+    client_max_body_size 16k;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_pass http://127.0.0.1:8787;
+}
+
+# Админка: страница и её API под одним паролем
+location /api/coverage/admin/ {
+    auth_basic "MeshTRX admin";
+    auth_basic_user_file /etc/nginx/meshtrx-coverage.htpasswd;
+    client_max_body_size 16k;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Coverage-Admin "@ADMIN_SECRET@";
+    proxy_pass http://127.0.0.1:8787;
+}
+location /admin/ {
+    auth_basic "MeshTRX admin";
+    auth_basic_user_file /etc/nginx/meshtrx-coverage.htpasswd;
+    add_header X-Robots-Tag "noindex, nofollow";
+    try_files $uri $uri.html $uri/index.html =404;
+}
+
+location /api/ { return 404; }
