@@ -4,7 +4,7 @@
 
 export const USER_GUIDE = `# MeshTRX — Руководство пользователя
 
-> Android 4.4.44 | iPhone 1.0.4 | Компьютер 1.2.1 | Прошивка 4.4.43 | Обновлено: 2026-12-14
+> Android 4.4.44 | iPhone 1.0.4 | Компьютер 1.2.1 | Прошивка 4.4.44 | Обновлено: 2026-12-14
 
 ---
 
@@ -853,6 +853,8 @@ python3 -m venv .venv
 
 Первая заявка появляется на карте после проверки. Заявка подписана ключом, который хранится только в этом телефоне, поэтому дальше точку может менять только он: передвинули ретранслятор или подняли выше — отправьте заявку ещё раз, и точка обновится сразу. Убрать точку — напишите в группу.
 
+**Сигнал «работаю».** Ретранслятор с прошивкой 4.4.44, подключённый к Wi-Fi с интернетом, раз в 15 минут сам сообщает сайту, что работает. Сообщение подписано ключом, который создаётся в самой ноде; координат в нём нет. К точке на карте он привязывается по ID ноды (последние 4 знака имени, например \`C4C8\`), поэтому при заявке из приложения выбирайте именно этот ретранслятор. Цвет точки на карте: зелёный — сигнал был в последний час, жёлтый — за сутки, красный — молчит больше суток, серый — сигналов не шлёт (нет интернета или прошивка старше). Что ответил сайт на последний сигнал и ключ ноды — на странице ретранслятора по Wi-Fi.
+
 ### Кого слышит ретранслятор: радар и карта
 
 По ссылке «Кого слышит ретранслятор» открывается список станций, чьи маяки он
@@ -1091,7 +1093,7 @@ wake=BUTTON\`.
 
 export const USER_GUIDE_EN = `# MeshTRX — User Guide
 
-> Android 4.4.44 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.43 | Updated: 2026-12-14
+> Android 4.4.44 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.44 | Updated: 2026-12-14
 
 ---
 
@@ -1802,6 +1804,8 @@ firmware 4.4.43 or newer.
 [meshtrx.com/coverage](https://meshtrx.com/coverage/) shows where repeaters already stand. You can add yours right from the app: stand next to the repeater, open **Settings → Repeater → Add to the network map**, pick the node (heard repeaters come first), enter a name, place and height above ground and tick the consent box. The place is taken from the phone's GPS and shown on the map exactly.
 
 A first request appears on the map after review. The request is signed with a key kept only on this phone, so only this phone can change the point later: moved the repeater or raised it — send again and the point updates right away. To remove a point, write to the group.
+
+**"Alive" signal.** A repeater with firmware 4.4.44 connected to Wi-Fi with internet reports to the website every 15 minutes that it works. The message is signed with a key created inside the node; it carries no coordinates. It links to the map point by node ID (last 4 characters of the name, e.g. \`C4C8\`), so pick this very repeater when submitting from the app. Point colour on the map: green — signal within the last hour, yellow — within a day, red — silent for over a day, grey — sends no signals (no internet or older firmware). What the website answered to the last signal and the node key are on the repeater's Wi-Fi page.
 
 ### WiFi monitoring
 
