@@ -4,7 +4,7 @@
 
 export const USER_GUIDE = `# MeshTRX — Руководство пользователя
 
-> Android 4.4.43 | iPhone 1.0.4 | Компьютер 1.2.1 | Прошивка 4.4.43 | Обновлено: 2026-12-13
+> Android 4.4.44 | iPhone 1.0.4 | Компьютер 1.2.1 | Прошивка 4.4.43 | Обновлено: 2026-12-14
 
 ---
 
@@ -681,6 +681,7 @@ python3 -m venv .venv
 
 ### Ретранслятор
 - См. раздел [Режим ретранслятора](#режим-ретранслятора)
+- «Добавить на карту сети» — см. [Карта сети на сайте](#карта-сети-на-сайте)
 
 ### Оформление
 - Основное (сине-жёлтое) / Хаки — приложение сразу перерисовывается в выбранных цветах
@@ -845,6 +846,12 @@ python3 -m venv .venv
 Веб-интерфейс доступен по адресу:
 - AP режим: \`http://192.168.4.1\`
 - STA режим: по указанному или полученному IP
+
+### Карта сети на сайте
+
+На [meshtrx.ru/coverage](https://meshtrx.ru/coverage/) видно, где уже стоят ретрансляторы. Свой можно добавить прямо из приложения: встаньте рядом с ретранслятором, откройте **Настройки → Ретранслятор → Добавить на карту сети**, выберите ноду (услышанные ретрансляторы идут первыми), впишите название, место и высоту над землёй и отметьте согласие. Место берётся с GPS телефона и показывается на карте точно.
+
+Первая заявка появляется на карте после проверки. Заявка подписана ключом, который хранится только в этом телефоне, поэтому дальше точку может менять только он: передвинули ретранслятор или подняли выше — отправьте заявку ещё раз, и точка обновится сразу. Убрать точку — напишите в группу.
 
 ### Кого слышит ретранслятор: радар и карта
 
@@ -1084,7 +1091,7 @@ wake=BUTTON\`.
 
 export const USER_GUIDE_EN = `# MeshTRX — User Guide
 
-> Android 4.4.43 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.43 | Updated: 2026-12-13
+> Android 4.4.44 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.43 | Updated: 2026-12-14
 
 ---
 
@@ -1638,6 +1645,7 @@ Since version 4.4.5 every setting in this section is remembered and survives an 
 
 ### Repeater
 - See [Repeater mode](#repeater-mode)
+- "Add to the network map" — see [Network map on the website](#network-map-on-the-website)
 
 ### Appearance
 - Main (blue and yellow) / Khaki — the app redraws in the chosen colours right away
@@ -1788,6 +1796,12 @@ firmware 4.4.43 or newer.
 4. Press **ENABLE REPEATER**
 5. Confirm in the dialog
 6. The device reboots into repeater mode
+
+### Network map on the website
+
+[meshtrx.com/coverage](https://meshtrx.com/coverage/) shows where repeaters already stand. You can add yours right from the app: stand next to the repeater, open **Settings → Repeater → Add to the network map**, pick the node (heard repeaters come first), enter a name, place and height above ground and tick the consent box. The place is taken from the phone's GPS and shown on the map exactly.
+
+A first request appears on the map after review. The request is signed with a key kept only on this phone, so only this phone can change the point later: moved the repeater or raised it — send again and the point updates right away. To remove a point, write to the group.
 
 ### WiFi monitoring
 

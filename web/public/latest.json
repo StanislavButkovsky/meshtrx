@@ -1,8 +1,8 @@
 {
   "app": {
-    "version": "4.4.43",
-    "code": 86,
-    "url": "https://meshtrx.ru/downloads/meshtrx-4.4.43.apk"
+    "version": "4.4.44",
+    "code": 87,
+    "url": "https://meshtrx.ru/downloads/meshtrx-4.4.44.apk"
   },
   "firmware": {
     "version": "4.4.43",
@@ -19,6 +19,6 @@
     "version": "1.2.1",
     "page": "https://meshtrx.ru/download/#desktop"
   },
-  "date": "2026-12-13",
+  "date": "2026-12-14",
   "changelog": "https://meshtrx.ru/download/"
 }
