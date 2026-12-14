@@ -208,15 +208,15 @@ MeshTRX v%2$s</string>
     <string name="update_checking">Смотрю, что вышло…</string>
     <string name="update_none">Установлена последняя версия: приложение %1$s, прошивка %2$s</string>
     <string name="update_app">Вышло приложение %1$s, у вас %2$s</string>
-    <string name="update_fw">Для рации есть прошивка %1$s, у вас %2$s — обновляется с компьютера по кабелю</string>
+    <string name="update_fw">Для ноды есть прошивка %1$s, у вас %2$s — обновляется с компьютера по кабелю</string>
     <string name="update_offline">Сайт недоступен — проверьте, есть ли интернет</string>
     <string name="device_firmware">, прошивка %1$s</string>
     <string name="ver_app_ok">Приложение %1$s · последняя версия</string>
     <string name="ver_app_old">Приложение %1$s · вышло %2$s</string>
-    <string name="ver_fw_ok">Прошивка рации %1$s · последняя версия</string>
-    <string name="ver_fw_old">Прошивка рации %1$s · вышла %2$s, шьётся с компьютера</string>
-    <string name="ver_fw_unknown">Прошивка рации: не сообщает версию (старее 4.4.22)</string>
-    <string name="ver_fw_offline">Прошивка рации: рация не подключена</string>
+    <string name="ver_fw_ok">Прошивка ноды %1$s · последняя версия</string>
+    <string name="ver_fw_old">Прошивка ноды %1$s · вышла %2$s, шьётся с компьютера</string>
+    <string name="ver_fw_unknown">Прошивка ноды: не сообщает версию (старее 4.4.22)</string>
+    <string name="ver_fw_offline">Прошивка ноды: нода не подключена</string>
     <string name="ver_unchecked">Последняя версия на сайте пока не проверена</string>
     <string name="key_alien">Рядом говорят, но другим ключом: %1$d пакетов не разобрано. Сверьте отпечаток на всех рациях</string>
     <string name="hear_plain">Слышать и открытый эфир</string>
@@ -243,7 +243,7 @@ MeshTRX v%2$s</string>
     <string name="notif_chan_all_desc">Сообщения, отправленные всем</string>
     <string name="notif_private_from">%1$s — лично вам</string>
     <string name="notif_all_from">%1$s — в общий чат</string>
-    <string name="voice_all_needs_fw">Голосовое всем: обновите прошивку рации до %1$s или новее</string>
+    <string name="voice_all_needs_fw">Голосовое всем: обновите прошивку ноды до %1$s или новее</string>
     <string name="crash_title">Приложение закрылось с ошибкой</string>
     <string name="crash_message">В прошлый раз MeshTRX остановился из-за ошибки. Отправьте, пожалуйста, отчёт в группу MeshTRX — по нему видно, где ошибка.</string>
     <string name="crash_share">Отправить</string>
@@ -277,4 +277,21 @@ MeshTRX v%2$s</string>
     <string name="rxq_rep_bad">мало даже для ретранслятора: подойдите к нему ближе или поднимите его выше</string>
     <string name="rxq_weak">слабый сигнал: поднимите антенну или подойдите ближе</string>
     <string name="rxq_interference">сигнал сильный, а пакеты теряются: помехи или кто-то ещё в канале</string>
+    <!-- Карта сети на сайте -->
+    <string name="coverage_add">Добавить на карту сети</string>
+    <string name="coverage_title">Карта сети meshtrx.ru/coverage</string>
+    <string name="coverage_intro">Встаньте рядом с ретранслятором: его место берётся с GPS телефона. Первая заявка появится на карте после проверки, следующие с этого телефона обновляют точку сами.</string>
+    <string name="coverage_node">Какая нода</string>
+    <string name="coverage_name">Название на карте</string>
+    <string name="coverage_place">Место, например «крыша, 10 этаж» (необязательно)</string>
+    <string name="coverage_height">Высота над землёй, м (необязательно)</string>
+    <string name="coverage_coords">Место: %1$s, %2$s (GPS телефона)</string>
+    <string name="coverage_no_gps">GPS ещё не поймал — выйдите на улицу рядом с ретранслятором и дождитесь координат</string>
+    <string name="coverage_consent">Согласен, что это место будет показано на общей карте точно</string>
+    <string name="coverage_send">Отправить</string>
+    <string name="coverage_sending">Отправляем…</string>
+    <string name="coverage_pending">Заявка отправлена. Точка появится на карте после проверки.</string>
+    <string name="coverage_updated">Точка на карте обновлена.</string>
+    <string name="coverage_failed">Не отправлено: %1$s</string>
+    <string name="coverage_node_manual">Без ноды — только название</string>
 </resources>

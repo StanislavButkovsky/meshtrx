@@ -323,6 +323,13 @@
             android:text="@string/deactivate_repeater" android:textSize="13sp"
             android:textColor="?attr/mtx_accent" android:backgroundTint="?attr/mtx_secondary_bg"
             android:enabled="false"
+            android:layout_marginBottom="8dp" />
+        <!-- Карта сети на сайте: владелец ретранслятора, стоя рядом с ним,
+             отправляет его место. Без подключения к ноде тоже работает. -->
+        <Button android:id="@+id/btnCoverageAdd"
+            android:layout_width="match_parent" android:layout_height="44dp"
+            android:text="@string/coverage_add" android:textSize="13sp"
+            android:textColor="?attr/mtx_accent" android:backgroundTint="?attr/mtx_secondary_bg"
             android:layout_marginBottom="16dp" />
 
         <!-- Info -->

@@ -277,4 +277,21 @@ MeshTRX v%2$s</string>
     <string name="rxq_rep_bad">too little even for a repeater: move closer to it or put it higher</string>
     <string name="rxq_weak">weak signal: raise the antenna or move closer</string>
     <string name="rxq_interference">signal is strong but packets are lost: interference or someone else on the channel</string>
+    <!-- Карта сети на сайте -->
+    <string name="coverage_add">Add to the network map</string>
+    <string name="coverage_title">Network map meshtrx.com/coverage</string>
+    <string name="coverage_intro">Stand next to the repeater: its place is taken from your phone\'s GPS. The first request is published after review, later ones from this phone update the point on their own.</string>
+    <string name="coverage_node">Which node</string>
+    <string name="coverage_name">Name on the map</string>
+    <string name="coverage_place">Place, e.g. \"roof, 10th floor\" (optional)</string>
+    <string name="coverage_height">Height above ground, m (optional)</string>
+    <string name="coverage_coords">Place: %1$s, %2$s (phone GPS)</string>
+    <string name="coverage_no_gps">No GPS fix yet — go outside next to the repeater and wait for coordinates</string>
+    <string name="coverage_consent">I agree that this place will be shown on the public map exactly</string>
+    <string name="coverage_send">Send</string>
+    <string name="coverage_sending">Sending…</string>
+    <string name="coverage_pending">Request sent. The point appears on the map after review.</string>
+    <string name="coverage_updated">The point on the map is updated.</string>
+    <string name="coverage_failed">Not sent: %1$s</string>
+    <string name="coverage_node_manual">No node — enter the name only</string>
 </resources>
