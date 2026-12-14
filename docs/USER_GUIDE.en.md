@@ -554,6 +554,7 @@ Since version 4.4.5 every setting in this section is remembered and survives an 
 
 ### Repeater
 - See [Repeater mode](#repeater-mode)
+- "Add to the network map" — see [Network map on the website](#network-map-on-the-website)
 
 ### Appearance
 - Main (blue and yellow) / Khaki — the app redraws in the chosen colours right away
@@ -704,6 +705,12 @@ firmware 4.4.43 or newer.
 4. Press **ENABLE REPEATER**
 5. Confirm in the dialog
 6. The device reboots into repeater mode
+
+### Network map on the website
+
+[meshtrx.com/coverage](https://meshtrx.com/coverage/) shows where repeaters already stand. You can add yours right from the app: stand next to the repeater, open **Settings → Repeater → Add to the network map**, pick the node (heard repeaters come first), enter a name, place and height above ground and tick the consent box. The place is taken from the phone's GPS and shown on the map exactly.
+
+A first request appears on the map after review. The request is signed with a key kept only on this phone, so only this phone can change the point later: moved the repeater or raised it — send again and the point updates right away. To remove a point, write to the group.
 
 ### WiFi monitoring
 

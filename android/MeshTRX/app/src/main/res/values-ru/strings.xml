@@ -277,4 +277,21 @@ MeshTRX v%2$s</string>
     <string name="rxq_rep_bad">мало даже для ретранслятора: подойдите к нему ближе или поднимите его выше</string>
     <string name="rxq_weak">слабый сигнал: поднимите антенну или подойдите ближе</string>
     <string name="rxq_interference">сигнал сильный, а пакеты теряются: помехи или кто-то ещё в канале</string>
+    <!-- Карта сети на сайте -->
+    <string name="coverage_add">Добавить на карту сети</string>
+    <string name="coverage_title">Карта сети meshtrx.ru/coverage</string>
+    <string name="coverage_intro">Встаньте рядом с ретранслятором: его место берётся с GPS телефона. Первая заявка появится на карте после проверки, следующие с этого телефона обновляют точку сами.</string>
+    <string name="coverage_node">Какая нода</string>
+    <string name="coverage_name">Название на карте</string>
+    <string name="coverage_place">Место, например «крыша, 10 этаж» (необязательно)</string>
+    <string name="coverage_height">Высота над землёй, м (необязательно)</string>
+    <string name="coverage_coords">Место: %1$s, %2$s (GPS телефона)</string>
+    <string name="coverage_no_gps">GPS ещё не поймал — выйдите на улицу рядом с ретранслятором и дождитесь координат</string>
+    <string name="coverage_consent">Согласен, что это место будет показано на общей карте точно</string>
+    <string name="coverage_send">Отправить</string>
+    <string name="coverage_sending">Отправляем…</string>
+    <string name="coverage_pending">Заявка отправлена. Точка появится на карте после проверки.</string>
+    <string name="coverage_updated">Точка на карте обновлена.</string>
+    <string name="coverage_failed">Не отправлено: %1$s</string>
+    <string name="coverage_node_manual">Без ноды — только название</string>
 </resources>

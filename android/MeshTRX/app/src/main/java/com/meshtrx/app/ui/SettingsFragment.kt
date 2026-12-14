@@ -511,6 +511,8 @@ class SettingsFragment : Fragment() {
                 .setNegativeButton(getString(R.string.cancel), null)
                 .show()
         }
+        v.findViewById<Button>(R.id.btnCoverageAdd).setOnClickListener { CoverageDialog.show(this) }
+
         btnRepeaterOff.setOnClickListener {
             service?.bleManager?.sendRepeaterConfig(false)
         }
