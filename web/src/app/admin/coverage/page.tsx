@@ -163,6 +163,8 @@ export default function CoverageAdmin() {
                   <option value="">{t('admin.bindTo')}</option>
                   {points.map((p) => <option key={p.id} value={p.id}>{p.name}{p.node_id ? ` (${p.node_id})` : ''}</option>)}
                 </select>
+                <button onClick={() => confirm(t('admin.confirmForget')) && act('forget', { fp: r.fp })}
+                  className={`${btn} border border-border`}>{t('admin.forget')}</button>
               </li>
             );
           })}

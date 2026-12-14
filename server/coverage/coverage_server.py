@@ -364,6 +364,17 @@ def admin(path: str, d: dict) -> tuple[int, dict]:
             save_state(st)
             return 200, {"status": "bound"}
 
+        if path == "forget":                      # убрать ретранслятор из списка
+            fp = text(d.get("fp"), 32)
+            if st["repeaters"].pop(fp, None) is None:
+                return 404, {"error": "нет такого ретранслятора"}
+            for x in st["points"]:
+                if x.get("alive_fp") == fp:
+                    x.pop("alive_fp", None)
+                    x.pop("last_seen", None)
+            save_state(st)
+            return 200, {"status": "forgotten"}
+
         if path == "unbind":                      # отвязать ретранслятор от точки
             pid = text(d.get("id"), 20)
             point = next((x for x in st["points"] if x["id"] == pid), None)
