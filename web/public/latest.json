@@ -5,11 +5,11 @@
     "url": "https://meshtrx.ru/downloads/meshtrx-4.4.44.apk"
   },
   "firmware": {
-    "version": "4.4.43",
-    "v3": "https://meshtrx.ru/downloads/firmware-v3-4.4.43.bin",
-    "v3_433": "https://meshtrx.ru/downloads/firmware-v3-433-4.4.43.bin",
-    "v4": "https://meshtrx.ru/downloads/firmware-v4-4.4.43.bin",
-    "v43": "https://meshtrx.ru/downloads/firmware-v4.3-4.4.43.bin"
+    "version": "4.4.44",
+    "v3": "https://meshtrx.ru/downloads/firmware-v3-4.4.44.bin",
+    "v3_433": "https://meshtrx.ru/downloads/firmware-v3-433-4.4.44.bin",
+    "v4": "https://meshtrx.ru/downloads/firmware-v4-4.4.44.bin",
+    "v43": "https://meshtrx.ru/downloads/firmware-v4.3-4.4.44.bin"
   },
   "ios": {
     "version": "1.0.4",
