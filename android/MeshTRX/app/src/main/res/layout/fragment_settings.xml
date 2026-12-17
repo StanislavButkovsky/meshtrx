@@ -35,6 +35,12 @@
                 android:text="@string/new_device" android:textSize="11sp"
                 android:layout_marginStart="8dp" />
         </LinearLayout>
+        <Button android:id="@+id/btnSetupWizard"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/setup_open" android:textSize="13sp"
+            android:textColor="?attr/mtx_accent" android:paddingStart="0dp"
+            android:layout_marginTop="-12dp" android:layout_marginBottom="8dp" />
 
         <!-- Позывной -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"

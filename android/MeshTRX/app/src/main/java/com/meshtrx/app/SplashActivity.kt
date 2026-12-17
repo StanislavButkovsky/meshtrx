@@ -18,6 +18,9 @@ class SplashActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Colors.apply(this)
+        // До выбора языка человеком — язык телефона, а не всегда русский
+        val firstRun = SetupActivity.isNeeded(this)
+        if (firstRun) LocaleHelper.initFromSystem(this)
         val khaki = Colors.isKhaki(this)
         if (khaki) setTheme(R.style.Theme_MeshTRX_Splash_Khaki)
         super.onCreate(savedInstanceState)
@@ -49,7 +52,8 @@ class SplashActivity : AppCompatActivity() {
 
         // Переход на главный экран
         Handler(Looper.getMainLooper()).postDelayed({
-            startActivity(Intent(this, MainActivity::class.java))
+            startActivity(Intent(this,
+                if (firstRun) SetupActivity::class.java else MainActivity::class.java))
             finish()
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         }, 2000)

@@ -149,6 +149,10 @@ adb install -r app/build/outputs/apk/site/debug/app-site-debug.apk
 
 ### 3. Connecting over BLE
 
+On first launch the app opens the **connection wizard**: it asks whether the node is flashed, explains the permissions, finds nodes nearby, asks for the PIN and your callsign, and checks the link with a second node if you have one. If something is wrong (Bluetooth is off, no node found, wrong PIN), the wizard says what it is and what to do. You can skip it at any step and open it again with **Connection wizard** in the settings. The language on first launch is taken from the phone; you can change it right there.
+
+You can also connect without the wizard:
+
 1. Open the MeshTRX app
 2. Go to the **Settings** tab
 3. Press **Connect** — scanning starts

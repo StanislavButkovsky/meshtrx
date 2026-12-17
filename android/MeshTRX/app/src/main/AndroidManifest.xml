@@ -66,6 +66,13 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".SetupActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".IncomingCallActivity"
             android:exported="false"
             android:launchMode="singleTop"

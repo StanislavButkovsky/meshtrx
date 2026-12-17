@@ -24,6 +24,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     var service: MeshTRXService? = null
+    private var shownLang = ""
     private var bound = false
 
     // Экраны вкладок. При пересоздании окна (Xiaomi делает это в фоне, а
@@ -58,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)
         setContentView(R.layout.activity_main)
+        shownLang = LocaleHelper.getSavedLanguage(this)
         CrashLog.offerReport(this)
 
         requestPermissions()
@@ -212,11 +214,18 @@ class MainActivity : AppCompatActivity() {
                     if (results.isNotEmpty()) {
                         showDevicePicker(results)
                     } else {
-                        Toast.makeText(this, "Устройства не найдены", Toast.LENGTH_SHORT).show()
                         service?.disconnect()
+                        ServiceState.connectIssue.value = ServiceState.ConnectIssue.NOT_FOUND
                     }
                 }, 5000)
             }
+        }
+
+        // Почему не подключились — словами, а не вечным «Поиск»
+        ServiceState.connectIssue.observe(this) { issue ->
+            if (issue == null) return@observe
+            ServiceState.connectIssue.value = null
+            showConnectIssue(issue)
         }
 
         // Автоподключение при обычном скане (не picker)
@@ -253,6 +262,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Язык сменили в мастере подключения — перерисовать и это окно
+        if (shownLang != LocaleHelper.getSavedLanguage(this)) { recreate(); return }
         // Пока экран перед глазами, уведомления о сообщениях не нужны: человек
         // видит их в чате. Служба смотрит на этот признак.
         ServiceState.appVisible.value = true
@@ -317,32 +328,51 @@ class MainActivity : AppCompatActivity() {
 
     fun showConnectionMenu() {
         AlertDialog.Builder(this)
-            .setTitle("Подключение")
-            .setItems(arrayOf("Найти устройство", "Новое устройство (забыть текущее)")) { _, which ->
+            .setTitle(R.string.connection)
+            .setItems(arrayOf(getString(R.string.conn_find), getString(R.string.conn_forget))) { _, which ->
                 when (which) {
                     0 -> service?.startScan()
                     1 -> service?.forgetAndScan()
                 }
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private fun showConnectIssue(issue: ServiceState.ConnectIssue) {
+        val b = AlertDialog.Builder(this)
+        when (issue) {
+            ServiceState.ConnectIssue.WRONG_PIN -> b.setTitle(R.string.setup_pin_wrong)
+                .setMessage(R.string.setup_pin_text)
+                .setPositiveButton(R.string.setup_retry) { _, _ -> service?.reconnectForPin() }
+            ServiceState.ConnectIssue.BLUETOOTH_OFF -> b.setTitle(R.string.setup_bt_off)
+                .setMessage(R.string.setup_bt_off_text)
+                .setPositiveButton(R.string.setup_bt_on) { _, _ -> SetupActivity.askEnableBluetooth(this) }
+            ServiceState.ConnectIssue.NO_PERMISSION -> b.setTitle(R.string.setup_perm_denied)
+                .setMessage(R.string.setup_perm_denied_text)
+                .setPositiveButton(R.string.setup_open_settings) { _, _ -> SetupActivity.openAppSettings(this) }
+            ServiceState.ConnectIssue.NOT_FOUND -> b.setTitle(R.string.setup_not_found)
+                .setMessage(SetupActivity.notFoundText(this))
+                .setPositiveButton(R.string.setup_retry) { _, _ -> service?.startScan() }
+        }
+        b.setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun showPinDialog() {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "Введите PIN с экрана устройства"
+            hint = "0000"
             maxLines = 1
         }
         AlertDialog.Builder(this)
-            .setTitle("PIN устройства")
-            .setMessage("Введите 4-значный код с OLED дисплея")
+            .setTitle(R.string.setup_pin_title)
+            .setMessage(R.string.setup_pin_text)
             .setView(input)
             .setPositiveButton("OK") { _, _ ->
                 val pin = input.text.toString().toIntOrNull() ?: 0
                 service?.submitPin(pin)
             }
-            .setNegativeButton("Отмена") { _, _ -> service?.disconnect() }
+            .setNegativeButton(R.string.cancel) { _, _ -> service?.disconnect() }
             .setCancelable(false)
             .show()
     }
@@ -351,9 +381,9 @@ class MainActivity : AppCompatActivity() {
     private fun showDevicePicker(results: List<ScanDevice>) {
         val names = results.map { "${it.device.name ?: "?"} (${it.rssi} dBm)" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Выберите устройство")
+            .setTitle(R.string.setup_choose)
             .setItems(names) { _, which -> service?.connect(results[which].device) }
-            .setNegativeButton("Отмена") { _, _ -> service?.disconnect() }
+            .setNegativeButton(R.string.cancel) { _, _ -> service?.disconnect() }
             .setCancelable(false)
             .show()
     }
