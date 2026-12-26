@@ -234,16 +234,17 @@ bool bleSendNotify(uint8_t* data, size_t len) {
     return viaUsb;
   }
 
-  pTxChar->setValue(data, len);
-  if (pTxChar->notify()) { bleNotifyOk++; return true; }
+  // Данные передаём самому notify(): без аргументов он лишь помечает значение
+  // изменённым, стек читает его позже, и второй пакет подряд затирал первый —
+  // а отказ при этом не возвращался никогда.
+  if (pTxChar->notify(data, len)) { bleNotifyOk++; return true; }
 
   // Единственная реальная причина отказа при живом соединении — переполнение
   // очереди контроллера. Ждём один интервал соединения и пробуем ещё раз:
   // голос идёт 12 пакетов в секунду, потерять кадр хуже, чем задержать его.
   vTaskDelay(pdMS_TO_TICKS(20));
   if (!bleConnected) { bleNotifyNoConn++; return viaUsb; }
-  pTxChar->setValue(data, len);
-  if (pTxChar->notify()) { bleNotifyOk++; bleNotifyRetry++; return true; }
+  if (pTxChar->notify(data, len)) { bleNotifyOk++; bleNotifyRetry++; return true; }
 
   bleNotifyFail++;
   return viaUsb;

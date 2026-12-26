@@ -13,7 +13,23 @@ static uint32_t oledSleepAt = 0;      // millis() когда погасить (0
 static bool oledAwake = true;
 #define OLED_TIMEOUT_MS  30000         // 30 секунд
 
+// Экран рисуют несколько задач: BLE-задача — главный экран, приём по LoRa —
+// сообщения и вызовы. Ни у u8g2, ни у общего буфера кадра своей защиты нет, и
+// две перерисовки разом путали транзакции I2C: мьютекс шины отпускала не та
+// задача, что его брала, и нода падала в assert (xTaskPriorityDisinherit) —
+// на стенде при приёме текста. Рекурсивный: функции экрана вызывают друг друга.
+static SemaphoreHandle_t oledMutex = nullptr;
+struct OledLock {
+  OledLock() {
+    // Первый вызов — oledInit() из setup(), до запуска задач
+    if (!oledMutex) oledMutex = xSemaphoreCreateRecursiveMutex();
+    xSemaphoreTakeRecursive(oledMutex, portMAX_DELAY);
+  }
+  ~OledLock() { xSemaphoreGiveRecursive(oledMutex); }
+};
+
 void oledInit() {
+  OledLock lock;
   // Heltec V3: Vext (GPIO36) управляет питанием OLED
   pinMode(36, OUTPUT);
   digitalWrite(36, LOW);  // LOW = включить питание OLED
@@ -34,6 +50,7 @@ void oledInit() {
 }
 
 void oledClear() {
+  OledLock lock;
   u8g2.clearBuffer();
   u8g2.sendBuffer();
 }
@@ -41,6 +58,7 @@ void oledClear() {
 void oledShowMain(uint8_t channel, float freqMHz, int16_t rssi, int8_t snr,
                   int8_t txPower, bool bleConn, bool dutyCycle,
                   bool pttActive, bool voxActive, float batteryV) {
+  OledLock lock;
   // Экран спит — не обновлять
   if (!oledAwake) return;
 
@@ -106,6 +124,7 @@ void oledShowMain(uint8_t channel, float freqMHz, int16_t rssi, int8_t snr,
 }
 
 void oledShowMessage(const char* line1, const char* line2, uint16_t durationMs) {
+  OledLock lock;
   if (!oledAwake) return;  // не будить экран — показать только если уже активен
   strncpy(tempLine1, line1, sizeof(tempLine1) - 1);
   strncpy(tempLine2, line2, sizeof(tempLine2) - 1);
@@ -122,6 +141,7 @@ void oledShowMessage(const char* line1, const char* line2, uint16_t durationMs) 
 // с вытянутой руки и без чтения: выключение видят краем глаза, проверяя, что
 // рация действительно погасла, а не осталась включённой в кармане.
 void oledShowBig(const char* text, const char* sub) {
+  OledLock lock;
   oledWake();
   u8g2.setPowerSave(0);
   u8g2.clearBuffer();
@@ -139,6 +159,7 @@ void oledShowRepeater(uint8_t channel, float freqMHz, int8_t txPower, bool dutyC
                       int16_t rssi, int8_t snr, uint8_t lastTtlFrom, uint8_t lastTtlTo,
                       const char* lastPktType, uint32_t fwdCount, uint32_t dropCount,
                       uint32_t uptimeSec) {
+  OledLock lock;
   char buf[22];
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_6x10_tf);
@@ -181,6 +202,7 @@ void oledShowRepeater(uint8_t channel, float freqMHz, int8_t txPower, bool dutyC
 
 void oledShowCallIncoming(const char* callType, const char* callSign,
                           const char* message, int16_t rssi, uint8_t ttl) {
+  OledLock lock;
   char buf[22];
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_6x10_tf);
@@ -207,6 +229,7 @@ void oledShowCallIncoming(const char* callType, const char* callSign,
 }
 
 void oledShowSosActive(uint8_t sentCount, uint8_t countdownSec) {
+  OledLock lock;
   char buf[22];
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_6x10_tf);
@@ -232,6 +255,7 @@ void oledShowSosActive(uint8_t sentCount, uint8_t countdownSec) {
 
 void oledShowSosIncoming(const char* callSign, int32_t lat_e7, int32_t lon_e7,
                          int16_t rssi, uint8_t ttl) {
+  OledLock lock;
   char buf[22];
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_6x10_tf);
@@ -262,6 +286,7 @@ void oledShowSosIncoming(const char* callSign, int32_t lat_e7, int32_t lon_e7,
 }
 
 void oledRepeaterTxBlink(bool on) {
+  OledLock lock;
   u8g2.setDrawColor(on ? 0 : 1);
   u8g2.drawBox(0, 0, 128, 10);
   u8g2.setDrawColor(on ? 1 : 0);
@@ -271,6 +296,7 @@ void oledRepeaterTxBlink(bool on) {
 }
 
 void oledWake() {
+  OledLock lock;
   if (!oledAwake) {
     digitalWrite(36, LOW);   // включить Vext
     delay(100);
@@ -281,10 +307,12 @@ void oledWake() {
 }
 
 bool oledIsAwake() {
+  OledLock lock;
   return oledAwake;
 }
 
 void oledSleepTick() {
+  OledLock lock;
   if (oledAwake && oledSleepAt > 0 && millis() >= oledSleepAt) {
     u8g2.setPowerSave(1);   // выключить дисплей
     delay(50);
@@ -295,6 +323,7 @@ void oledSleepTick() {
 }
 
 void oledOff() {
+  OledLock lock;
   u8g2.setPowerSave(1);
   delay(50);
   digitalWrite(36, HIGH);   // отключить Vext полностью
