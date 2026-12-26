@@ -94,12 +94,7 @@ class CallPickerSheet : BottomSheetDialogFragment() {
     }
 
     private fun callPeer(peer: Peer) {
-        val idBytes = peer.deviceId.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-        val pkt = ByteArray(1 + 4)
-        pkt[0] = BleManager.CMD_CALL_PRIVATE.toByte()
-        System.arraycopy(idBytes, 0, pkt, 1, idBytes.size.coerceAtMost(4))
-        service?.bleManager?.send(pkt)
-        service?.addRecentCall(RecentCall(peer.deviceId, peer.callSign, true, "PRIVATE", rssi = peer.rssi))
+        service?.callPrivate(peer)
         Toast.makeText(requireContext(), getString(R.string.calling, peer.callSign), Toast.LENGTH_SHORT).show()
         dismiss()
     }

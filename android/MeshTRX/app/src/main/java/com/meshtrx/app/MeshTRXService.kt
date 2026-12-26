@@ -40,6 +40,7 @@ class MeshTRXService : Service() {
         const val NOTIFY_ALL = 2
         // Как часто напоминать устройству, что приложение живо
         private const val KEEPALIVE_INTERVAL_MS = 15_000L
+        private const val SCAN_END_MS = 10_500L   // чуть дольше самого поиска
         // Предел одной передачи; столько же стоит в прошивке и в записи
         // голосовых сообщений, чтобы правило было одно для всех режимов
         const val PTT_MAX_SECONDS = 10
@@ -115,7 +116,10 @@ class MeshTRXService : Service() {
             // requestSettings команда теряется, поэтому — с паузой, а не
             // дошедший ответ доспрашивает keepalive.
             ServiceState.band.postValue(Band.EU868)
-            ServiceState.firmwareVersion.postValue("")
+            // Версию здесь не стираем: нода присылает её сама через полторы
+            // секунды после соединения, то есть ещё до ввода PIN. А на запрос
+            // прошивки до 4.4.44 включительно отвечают одной сеткой частот —
+            // версия теряется, и нода после первого PIN считалась «старой».
             handler.postDelayed({ bleManager.requestFirmwareVersion() }, 700)
             bleManager.scanPeers()      // список абонентов должен наполниться сразу
             wasConnected = true
@@ -166,6 +170,7 @@ class MeshTRXService : Service() {
 
         bleManager.onNeedPin = {
             val addr = pendingDeviceAddr ?: ""
+            ServiceState.firmwareVersion.postValue("")   // новое соединение — версия прежней ноды не годится
             if (isDeviceAuthorized(addr)) {
                 Log.d(TAG, "Device $addr already authorized")
                 bleManager.onConnected?.invoke()
@@ -187,6 +192,7 @@ class MeshTRXService : Service() {
                 if (bleManager.isBleConnected()) bleManager.disconnect()
                 pendingDeviceAddr = null      // сохранённая рация по Bluetooth остаётся прежней
                 ServiceState.deviceName.value = board
+                ServiceState.firmwareVersion.value = ""
                 ServiceState.viaUsb.value = true
                 bleManager.onConnected?.invoke()
             }
@@ -241,6 +247,15 @@ class MeshTRXService : Service() {
         if (!hasBlePermission()) {
             ServiceState.connectionState.value = BleState.DISCONNECTED
             ServiceState.statusMessage.value = "Нет доступа к Bluetooth — разрешите его в настройках телефона"
+            ServiceState.connectIssue.value = ServiceState.ConnectIssue.NO_PERMISSION
+            return
+        }
+        if (!bleManager.isAdapterOn()) {
+            // Сканера у выключенного адаптера нет: поиск молча не начинался,
+            // а экран вечно показывал «Поиск»
+            ServiceState.connectionState.value = BleState.DISCONNECTED
+            ServiceState.statusMessage.value = "Bluetooth выключен"
+            ServiceState.connectIssue.value = ServiceState.ConnectIssue.BLUETOOTH_OFF
             return
         }
         ServiceState.scanResults.value = emptyList()
@@ -249,6 +264,40 @@ class MeshTRXService : Service() {
             ServiceState.showDevicePicker.value = true
         }
         bleManager.startScan()
+        handler.removeCallbacks(scanEndRunnable)
+        handler.postDelayed(scanEndRunnable, SCAN_END_MS)
+    }
+
+    // Поиск сам останавливается через 10 секунд, но о пустом итоге никто не
+    // говорил — «Поиск» на экране оставался навсегда.
+    private val scanEndRunnable = Runnable {
+        if (ServiceState.connectionState.value != BleState.SCANNING) return@Runnable
+        bleManager.stopScan()
+        // Нашлось, но человек ещё выбирает из списка — это не «не нашли»
+        if (ServiceState.scanResults.value?.isNotEmpty() == true) return@Runnable
+        ServiceState.connectionState.value = BleState.DISCONNECTED
+        ServiceState.connectIssue.value = ServiceState.ConnectIssue.NOT_FOUND
+    }
+
+    /** Снова подключиться к ноде, у которой спрашивали PIN: после неверного
+     *  PIN соединение закрыто, и без этого поиск начинался бы сначала. */
+    fun reconnectForPin(): Boolean {
+        val addr = pendingDeviceAddr ?: return false
+        if (!hasBlePermission() || !bleManager.isAdapterOn()) return false
+        val adapter = (applicationContext.getSystemService(Context.BLUETOOTH_SERVICE)
+                as android.bluetooth.BluetoothManager).adapter ?: return false
+        connect(adapter.getRemoteDevice(addr))
+        return true
+    }
+
+    /** Личный вызов ноды — из списка вызовов и из мастера первого запуска. */
+    fun callPrivate(peer: Peer) {
+        val idBytes = peer.deviceId.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val pkt = ByteArray(1 + 4)
+        pkt[0] = BleManager.CMD_CALL_PRIVATE.toByte()
+        System.arraycopy(idBytes, 0, pkt, 1, idBytes.size.coerceAtMost(4))
+        bleManager.send(pkt)
+        addRecentCall(RecentCall(peer.deviceId, peer.callSign, true, "PRIVATE", rssi = peer.rssi))
     }
 
     @SuppressLint("MissingPermission")
@@ -267,7 +316,11 @@ class MeshTRXService : Service() {
             voxEngine.reset()
         }
         bleManager.disconnect()
-        ServiceState.connectionState.postValue(BleState.DISCONNECTED)
+        // Сразу, а не postValue: отложенное «отключено» приходило уже после
+        // начала нового поиска и затирало его состояние
+        if (Looper.myLooper() == Looper.getMainLooper())
+            ServiceState.connectionState.value = BleState.DISCONNECTED
+        else ServiceState.connectionState.postValue(BleState.DISCONNECTED)
     }
 
     fun forgetAndScan() {
@@ -911,7 +964,10 @@ class MeshTRXService : Service() {
                     }
                 }
             }
-            BleManager.CMD_RANGE_RESULT -> rangeTest.onResult(data)
+            BleManager.CMD_RANGE_RESULT -> {
+                rangeTest.onResult(data)
+                ServiceState.rangeReply.postValue(data)
+            }
             BleManager.CMD_STATUS_UPDATE -> {
                 if (data.size >= 5) {
                     ServiceState.currentChannel.postValue(data[1].toInt() and 0xFF)
@@ -1178,6 +1234,7 @@ class MeshTRXService : Service() {
                         // disconnect() о разрыве не сообщает — без этого статус
                         // так и оставался «соединение»
                         ServiceState.connectionState.postValue(BleState.DISCONNECTED)
+                        ServiceState.connectIssue.postValue(ServiceState.ConnectIssue.WRONG_PIN)
                     }
                 }
             }

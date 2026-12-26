@@ -17,6 +17,14 @@ object LocaleHelper {
         context.getSharedPreferences(PREF_NAME, 0).edit().putString(KEY_LANG, lang).apply()
     }
 
+    /** Первый запуск: язык берём у телефона. Выбранный человеком не трогаем. */
+    fun initFromSystem(context: Context) {
+        val prefs = context.getSharedPreferences(PREF_NAME, 0)
+        if (prefs.contains(KEY_LANG)) return
+        val sys = android.content.res.Resources.getSystem().configuration.locales[0].language
+        setLanguage(context, if (sys in listOf("ru", "be", "kk", "ky")) "ru" else "en")
+    }
+
     fun applyLocale(context: Context): Context {
         val lang = getSavedLanguage(context)
         val locale = Locale(lang)

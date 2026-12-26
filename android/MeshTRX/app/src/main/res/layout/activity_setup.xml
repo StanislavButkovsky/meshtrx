@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Мастер первого запуска: один каркас, содержимое шага меняет SetupActivity -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="24dp"
+    android:background="?attr/mtx_bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/tvSetupStep"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:textSize="13sp" android:textColor="?attr/mtx_text_muted" />
+        <TextView android:id="@+id/btnSetupLang"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="44dp" android:gravity="center" android:paddingHorizontal="12dp"
+            android:textSize="14sp" android:textColor="?attr/mtx_accent" />
+        <TextView android:id="@+id/btnSetupSkip"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="44dp" android:gravity="center" android:paddingStart="12dp"
+            android:text="@string/setup_skip" android:textSize="14sp"
+            android:textColor="?attr/mtx_text_muted" />
+    </LinearLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingTop="24dp" android:paddingBottom="16dp">
+            <TextView android:id="@+id/tvSetupTitle"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="24sp" android:textStyle="bold" android:textColor="?attr/mtx_text" />
+            <TextView android:id="@+id/tvSetupText"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:lineSpacingMultiplier="1.15"
+                android:textSize="16sp" android:textColor="?attr/mtx_text2" />
+            <ProgressBar android:id="@+id/pbSetup"
+                android:layout_width="40dp" android:layout_height="40dp"
+                android:layout_marginTop="24dp" android:layout_gravity="center_horizontal"
+                android:indeterminateTint="?attr/mtx_accent" android:visibility="gone" />
+            <EditText android:id="@+id/etSetup"
+                android:layout_width="match_parent" android:layout_height="56dp"
+                android:layout_marginTop="24dp" android:gravity="center" android:singleLine="true"
+                android:textSize="24sp" android:textColor="?attr/mtx_text"
+                android:importantForAutofill="no" android:visibility="gone" />
+            <LinearLayout android:id="@+id/llSetupList"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:orientation="vertical" />
+        </LinearLayout>
+    </ScrollView>
+    <Button android:id="@+id/btnSetupPrimary"
+        android:layout_width="match_parent" android:layout_height="56dp" android:textSize="15sp" />
+    <Button android:id="@+id/btnSetupSecondary"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="match_parent" android:layout_height="48dp"
+        android:textSize="14sp" android:textColor="?attr/mtx_accent" />
+</LinearLayout>

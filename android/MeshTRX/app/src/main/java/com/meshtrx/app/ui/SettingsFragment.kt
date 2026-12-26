@@ -244,6 +244,10 @@ class SettingsFragment : Fragment() {
             (activity as? MainActivity)?.showConnectionMenu()
         }
 
+        v.findViewById<Button>(R.id.btnSetupWizard).setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), com.meshtrx.app.SetupActivity::class.java))
+        }
+
         // Peer timeout
         val spinnerPeerTimeout = v.findViewById<Spinner>(R.id.spinnerPeerTimeout)
         val timeoutOptions = listOf(getString(R.string.timeout_15), getString(R.string.timeout_30), getString(R.string.timeout_60), getString(R.string.timeout_2h), getString(R.string.timeout_6h), getString(R.string.timeout_24h))

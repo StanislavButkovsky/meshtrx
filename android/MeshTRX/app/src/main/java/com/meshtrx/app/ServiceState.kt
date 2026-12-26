@@ -131,6 +131,16 @@ object ServiceState {
     // Events (one-shot) — UI подписывается
     val showPinDialog = MutableLiveData(false)
     val showDevicePicker = MutableLiveData(false)
+
+    // Почему подключение не состоялось. Служба писала это в statusMessage,
+    // которого ни один экран не показывал: «Неверный PIN» и «Bluetooth
+    // выключен» человек не видел никогда. null — сказать нечего.
+    enum class ConnectIssue { NO_PERMISSION, BLUETOOTH_OFF, NOT_FOUND, WRONG_PIN }
+    val connectIssue = MutableLiveData<ConnectIssue?>(null)
+
+    // Последний ответ на проверку связи (пакет RANGE_RESULT как есть) —
+    // его ждёт мастер первого запуска
+    val rangeReply = MutableLiveData<ByteArray?>(null)
 }
 
 /** Сетка каналов рации: частота канала n = base + n*step. */
