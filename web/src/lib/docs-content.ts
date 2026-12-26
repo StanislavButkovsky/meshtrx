@@ -4,7 +4,7 @@
 
 export const USER_GUIDE = `# MeshTRX — Руководство пользователя
 
-> Android 4.4.44 | iPhone 1.0.4 | Компьютер 1.2.1 | Прошивка 4.4.44 | Обновлено: 2026-12-14
+> Android 4.4.45 | iPhone 1.0.4 | Компьютер 1.2.1 | Прошивка 4.4.45 | Обновлено: 2026-12-26
 
 ---
 
@@ -194,6 +194,16 @@ adb install -r app/build/outputs/apk/site/debug/app-site-debug.apk
 \`\`\`
 
 ### 3. Подключение по BLE
+
+При первом запуске приложение само открывает **мастер подключения**: он
+спросит, прошита ли нода, объяснит разрешения, найдёт ноды рядом, попросит PIN
+и позывной и проверит связь со второй нодой, если она есть. Если что-то не так
+(выключен Bluetooth, нода не нашлась, PIN не подошёл), мастер говорит, что
+именно и что сделать. Любой шаг можно пропустить, а открыть мастер снова —
+кнопкой **Мастер подключения** в настройках. Язык при первом запуске берётся у
+телефона, сменить его можно тут же.
+
+Подключиться можно и без мастера:
 
 1. Откройте приложение MeshTRX
 2. Перейдите на вкладку **Настройки**
@@ -1093,7 +1103,7 @@ wake=BUTTON\`.
 
 export const USER_GUIDE_EN = `# MeshTRX — User Guide
 
-> Android 4.4.44 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.44 | Updated: 2026-12-14
+> Android 4.4.45 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.45 | Updated: 2026-12-26
 
 ---
 
@@ -1241,6 +1251,10 @@ adb install -r app/build/outputs/apk/site/debug/app-site-debug.apk
 \`\`\`
 
 ### 3. Connecting over BLE
+
+On first launch the app opens the **connection wizard**: it asks whether the node is flashed, explains the permissions, finds nodes nearby, asks for the PIN and your callsign, and checks the link with a second node if you have one. If something is wrong (Bluetooth is off, no node found, wrong PIN), the wizard says what it is and what to do. You can skip it at any step and open it again with **Connection wizard** in the settings. The language on first launch is taken from the phone; you can change it right there.
+
+You can also connect without the wizard:
 
 1. Open the MeshTRX app
 2. Go to the **Settings** tab

@@ -1,6 +1,6 @@
 # MeshTRX — User Guide
 
-> Android 4.4.44 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.44 | Updated: 2026-12-14
+> Android 4.4.45 | iPhone 1.0.4 | Desktop 1.2.1 | Firmware 4.4.45 | Updated: 2026-12-26
 
 ---
 
