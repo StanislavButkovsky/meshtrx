@@ -12,7 +12,7 @@
     "gen-llms": "node scripts/gen-llms.mjs"
   },
   "dependencies": {
-    "esptool-js": "^0.5.7",
+    "esptool-js": "^0.8.0",
     "leaflet": "^1.9.4",
     "next": "^14.2.0",
     "qrcode.react": "^4.0.0",

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { isWebSerialSupported, requestPort, flashFirmware, flashBoards, type FlashBoard, type FlashProgress as FlashProgressType } from '@/lib/flash-utils';
+import { isWebSerialSupported, requestPort, flashFirmware, restoreBackup, flashBoards, type FlashBoard, type FlashProgress as FlashProgressType } from '@/lib/flash-utils';
 import { DOWNLOAD_LINKS, VERSION } from '@/lib/constants';
 import { useLanguage } from '@/components/LanguageProvider';
 import type { TranslationKey } from '@/lib/i18n';
@@ -18,6 +18,12 @@ export default function FlashWizard() {
   const boards = flashBoards(DOWNLOAD_LINKS);
   const [board, setBoard] = useState<FlashBoard | null>(null);
   const [eraseAll, setEraseAll] = useState(false);
+  // Вернуться на Meshtastic или MeshCore можно только из копии, снятой до
+  // MeshTRX: она хранит и прошивку, и каналы с ключами. Без копии — с их
+  // официальных прошивальщиков, но настройки тогда задаются заново.
+  const [mode, setMode] = useState<'flash' | 'restore'>('flash');
+  const [backupFirst, setBackupFirst] = useState(false);
+  const [backupFile, setBackupFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<FlashProgressType>({
     stage: 'idle',
     percent: 0,
@@ -49,11 +55,13 @@ export default function FlashWizard() {
   };
 
   const handleFlash = async () => {
-    if (!port || !board) return;
+    if (!port) return;
+    if (mode === 'flash' ? !board : !backupFile) return;
     setFlashing(true);
     setLogs([]);
     try {
-      await flashFirmware(port, board, setProgress, addLog, '', eraseAll);
+      if (mode === 'flash' && board) await flashFirmware(port, board, setProgress, addLog, '', eraseAll, backupFirst);
+      else if (backupFile) await restoreBackup(port, backupFile, setProgress, addLog);
     } catch {
       // Error handled in flashFirmware
     } finally {
@@ -87,6 +95,55 @@ export default function FlashWizard() {
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        {(['flash', 'restore'] as const).map((m) => (
+          <button
+            key={m}
+            onClick={() => setMode(m)}
+            disabled={flashing}
+            className={`px-4 py-2 rounded-lg border text-sm font-semibold transition-colors disabled:opacity-50 ${
+              mode === m
+                ? 'border-accent bg-accent/15 text-accent'
+                : 'border-border text-text-secondary hover:border-accent/40 hover:text-accent'
+            }`}
+          >
+            {t(m === 'flash' ? 'flash.mode.flash' : 'flash.mode.restore')}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'restore' && (
+        <div className="p-4 rounded-xl bg-bg-card border border-border space-y-4">
+          <div>
+            <h4 className="text-sm font-semibold text-text-primary mb-1">{t('flash.restore.title')}</h4>
+            <p className="text-sm text-text-secondary leading-relaxed mb-3">{t('flash.restore.hint')}</p>
+            <label className={`inline-block px-4 py-2 rounded-lg border border-border text-sm font-semibold text-text-secondary hover:border-accent/40 hover:text-accent cursor-pointer ${flashing ? 'opacity-50 pointer-events-none' : ''}`}>
+              {t('flash.restore.file')}
+              <input
+                type="file"
+                accept=".bin,application/octet-stream"
+                className="hidden"
+                disabled={flashing}
+                onChange={(e) => setBackupFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <span className="ml-3 text-sm text-text-secondary">
+              {backupFile ? `${backupFile.name} · ${(backupFile.size / 1024 / 1024).toFixed(0)} МБ` : t('flash.restore.none')}
+            </span>
+          </div>
+          <div className="pt-3 border-t border-border">
+            <h4 className="text-sm font-semibold text-text-primary mb-1">{t('flash.nobackup.title')}</h4>
+            <p className="text-sm text-text-secondary leading-relaxed">
+              {t('flash.nobackup.text')}{' '}
+              <a href="https://flasher.meshtastic.org/" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Meshtastic</a>
+              {' · '}
+              <a href="https://meshcore.io/flasher" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">MeshCore</a>
+            </p>
+          </div>
+        </div>
+      )}
+
+      {mode === 'flash' && (
       <div className="p-4 rounded-xl bg-bg-card border border-border">
         <h4 className="text-sm font-semibold text-text-primary mb-1">{t('flash.board.title')}</h4>
         <p className="text-sm text-text-secondary leading-relaxed mb-3">{t('flash.board.hint')}</p>
@@ -119,13 +176,31 @@ export default function FlashWizard() {
             {' — '}{t('flash.erase.hint')}
           </span>
         </label>
+        <label className="flex items-start gap-2 mt-3 text-sm text-text-secondary cursor-pointer">
+          <input
+            type="checkbox"
+            checked={backupFirst}
+            onChange={(e) => setBackupFirst(e.target.checked)}
+            disabled={flashing}
+            className="mt-1 accent-current"
+          />
+          <span>
+            <span className="text-text-primary font-medium">{t('flash.backup.title')}</span>
+            {' — '}{t('flash.backup.hint')}
+          </span>
+        </label>
       </div>
+      )}
 
       <div className="p-6 rounded-xl bg-bg-card border border-border space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-semibold text-text-primary">Firmware v{VERSION.firmware}</h3>
-            <p className="text-sm text-text-secondary">{board ? board.label : t('flash.board.none')}</p>
+            <h3 className="font-semibold text-text-primary">
+              {mode === 'flash' ? `Firmware v${VERSION.firmware}` : t('flash.restore.title')}
+            </h3>
+            <p className="text-sm text-text-secondary">
+              {mode === 'flash' ? (board ? board.label : t('flash.board.none')) : (backupFile ? backupFile.name : t('flash.restore.none'))}
+            </p>
           </div>
           <div className="flex gap-3">
             {!port && (
@@ -140,10 +215,10 @@ export default function FlashWizard() {
             {port && (
               <button
                 onClick={handleFlash}
-                disabled={flashing || !board}
+                disabled={flashing || (mode === 'flash' ? !board : !backupFile)}
                 className="px-4 py-2 bg-accent text-bg font-semibold rounded-lg hover:bg-accent-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {flashing ? t('flash.btn.busy') : t('flash.btn')}
+                {flashing ? t('flash.btn.busy') : t(mode === 'flash' ? 'flash.btn' : 'flash.restore.btn')}
               </button>
             )}
           </div>

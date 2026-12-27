@@ -12,6 +12,7 @@ const stageKeys: Record<string, TranslationKey> = {
   idle: 'flash.stage.idle',
   connecting: 'flash.stage.connecting',
   erasing: 'flash.stage.erasing',
+  backup: 'flash.stage.backup',
   flashing: 'flash.stage.flashing',
   verifying: 'flash.stage.verifying',
   done: 'flash.stage.done',
