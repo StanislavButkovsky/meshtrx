@@ -8,6 +8,13 @@ interface Props {
   progress: FlashProgressType;
 }
 
+// «Failed to open serial port» — порт держит кто-то другой: вторая вкладка с
+// прошивальщиком, Arduino IDE, монитор порта, приложение Meshtastic для ПК.
+// Бывает и сразу после перезагрузки платы, пока система не отдала порт.
+export function isPortBusy(message: string): boolean {
+  return /failed to open serial port|failed to execute 'open'/i.test(message);
+}
+
 const stageKeys: Record<string, TranslationKey> = {
   idle: 'flash.stage.idle',
   connecting: 'flash.stage.connecting',
@@ -43,6 +50,11 @@ export default function FlashProgress({ progress }: Props) {
       <p className={`text-sm ${isError ? 'text-red-400' : 'text-text-secondary'}`}>
         {progress.message}
       </p>
+      {isError && isPortBusy(progress.message) && (
+        <p className="text-sm text-text-primary bg-bg-hover rounded-lg px-3 py-2">
+          {t('flash.hint.portBusy')}
+        </p>
+      )}
     </div>
   );
 }

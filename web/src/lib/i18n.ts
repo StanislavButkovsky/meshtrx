@@ -172,6 +172,7 @@ export const translations = {
   'flash.restore.btn': { ru: 'Вернуть', en: 'Restore' },
   'flash.restore.none': { ru: 'Файл не выбран', en: 'No file chosen' },
   'flash.nobackup.title': { ru: 'Копии нет?', en: 'No backup?' },
+  'flash.hint.portBusy': { ru: 'Порт занят другой программой. Закройте другие вкладки с прошивальщиком, Arduino IDE, монитор порта, Meshtastic или MeshCore для компьютера — и нажмите кнопку ещё раз. Не помогло — выньте кабель, вставьте снова и выберите порт заново.', en: 'The port is busy with another program. Close other flasher tabs, Arduino IDE, serial monitors, Meshtastic or MeshCore desktop apps — and press the button again. Still failing — unplug the cable, plug it back and choose the port again.' },
   'flash.nobackup.text': { ru: 'Поставьте свежую прошивку с официального прошивальщика — он работает так же, из Chrome или Edge. Каналы и настройки придётся задать заново.', en: 'Install a fresh firmware from the official flasher — it works the same way, in Chrome or Edge. Channels and settings will have to be set again.' },
   'flash.board.none': { ru: 'Сначала выберите плату', en: 'Pick a board first' },
   'flash.idle': { ru: 'Выберите плату, подключите её по USB и нажмите "Выбрать порт"', en: 'Pick your board, connect it via USB and click "Select port"' },

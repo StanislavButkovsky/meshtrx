@@ -19,7 +19,12 @@ export function getBrowserName(): string {
 }
 
 async function baud1200Reset(port: SerialPort): Promise<void> {
-  await port.open({ baudRate: 1200 });
+  // Порт бывает ещё не отпущен системой (плату только что воткнули или
+  // перезагрузили) — пробуем ещё пару раз, прежде чем сдаться.
+  for (let i = 0; ; i++) {
+    try { await port.open({ baudRate: 1200 }); break; }
+    catch (e) { if (i >= 2) throw e; await new Promise(r => setTimeout(r, 1000)); }
+  }
   await new Promise(r => setTimeout(r, 500));
   await port.close();
   await new Promise(r => setTimeout(r, 1000));
